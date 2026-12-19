@@ -156,7 +156,8 @@ jobs:
               kill \$DP \$IP 2>/dev/null || true
             "
             kill $XP 2>/dev/null || true
-            # Test native headless Sway (as non-root user)
+            # Test native headless Sway (strip CAP_SYS_NICE via copy for unprivileged container)
+            cp /usr/bin/sway /tmp/sway-bin && chmod 755 /tmp/sway-bin
             useradd -m swaytest
             su - swaytest -c "
               set -euo pipefail
@@ -166,7 +167,7 @@ jobs:
                 export XDG_RUNTIME_DIR=/tmp/srt
                 export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
                 printf \"output HEADLESS-1 resolution 1280x720\n\" > /tmp/srt/conf
-                sway -c /tmp/srt/conf >/tmp/srt/sway.log 2>&1 &
+                /tmp/sway-bin -c /tmp/srt/conf >/tmp/srt/sway.log 2>&1 &
                 SP=\$!
                 SOCK=\"\"
                 for i in \$(seq 1 25); do
