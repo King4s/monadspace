@@ -1,0 +1,84 @@
+{
+  "desktop_backend": "auto",
+  "num_workspaces": 4,
+  "workspace_model": "xmonad_global",
+  "backend": "auto",
+  "bar_mode": "hidden",
+  "virtual_split_screens": "auto",
+  "auto_tile": true,
+  "hide_from_taskbar": true,
+  "show_osd": true,
+  "pending_route_ttl": 15,
+  "panel_top_margin": 6,
+  "panel_bottom_margin": 48,
+  "key_prefix": "Meta+Alt",
+  "scratchpad": {
+    "cmd": ["konsole", "--separate", "-p", "LocalTabTitleFormat=XmonadScratchpad"],
+    "match": "xmonadscratchpad",
+    "width_pct": 0.62,
+    "height_pct": 0.58
+  },
+  "workspaces": [
+    {
+      "id": 1,
+      "name": "Web",
+      "layout": "monocle",
+      "on_enter": [
+        { "cmd": ["chromium"], "match": "chromium" }
+      ],
+      "on_leave": []
+    },
+    {
+      "id": 2,
+      "name": "Editor",
+      "layout": "tall",
+      "on_enter": [
+        { "cmd": ["kate"], "match": "kate" }
+      ],
+      "on_leave": []
+    },
+    {
+      "id": 3,
+      "name": "Filer",
+      "layout": "tall",
+      "on_enter": [
+        { "cmd": ["dolphin"], "match": "dolphin" }
+      ],
+      "on_leave": []
+    },
+    {
+      "id": 4,
+      "name": "Terminal",
+      "layout": "tall",
+      "on_enter": [
+        { "cmd": ["konsole"], "match": "konsole" }
+      ],
+      "on_leave": []
+    }
+  ],
+  "rules": [
+    { "match": "firefox",     "screen": 0, "ws": 1 },
+    { "match": "chromium",    "screen": 0, "ws": 1 },
+    { "match": "kate",        "screen": 0, "ws": 2 },
+    { "match": "kwrite",      "screen": 0, "ws": 2 },
+    { "match": "code",        "screen": 0, "ws": 2 },
+    { "match": "dolphin",     "screen": 1, "ws": 3 },
+    { "match": "konsole",     "screen": 1, "ws": 4 },
+    { "match": "thunderbird", "screen": 1, "ws": 1 }
+  ],
+  "profiles": {
+    "Multi-monitor": {
+      "virtual_split_screens": 0,
+      "auto_tile": true
+    },
+    "Split-screen (2 virtual)": {
+      "virtual_split_screens": 2,
+      "auto_tile": true
+    },
+    "Single screen": {
+      "virtual_split_screens": 0,
+      "auto_tile": false
+    }
+  },
+  "activities": {}
+}
