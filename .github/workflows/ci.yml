@@ -150,33 +150,43 @@ jobs:
               sleep 0.8
               /ws/target/release/monadspace switch 0 2
               sleep 0.4
-              /ws/target/release/monadspace status | grep -q \"\[2\]\"
+              OUT=\$(/ws/target/release/monadspace status)
+              echo \"\$OUT\"
+              echo \"\$OUT\" | grep -Fq \"[2]\"
               kill \$DP \$IP 2>/dev/null || true
             "
             kill $XP 2>/dev/null || true
-            # Test native headless Sway
-            mkdir -p /tmp/srt && chmod 700 /tmp/srt
-            dbus-run-session -- bash -c "
+            # Test native headless Sway (as non-root user)
+            useradd -m swaytest
+            su - swaytest -c "
               set -euo pipefail
-              export XDG_RUNTIME_DIR=/tmp/srt
-              export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
-              printf \"output HEADLESS-1 resolution 1280x720\n\" > /tmp/srt/conf
-              sway -c /tmp/srt/conf >/dev/null 2>&1 &
-              SP=\$!
-              for i in \$(seq 1 20); do
-                SOCK=\$(ls /tmp/srt/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
-                if [[ -n \"\$SOCK\" ]]; then break; fi
-                sleep 0.3
-              done
-              export SWAYSOCK=\"\$SOCK\"
-              export MONADSPACE_DESKTOP_BACKEND=tiling_ipc
-              /ws/target/release/monadspace daemon >/dev/null 2>&1 &
-              DP=\$!
-              sleep 0.8
-              /ws/target/release/monadspace switch 0 2
-              sleep 0.4
-              /ws/target/release/monadspace status | grep -q \"\[2\]\"
-              kill \$DP \$SP 2>/dev/null || true
+              mkdir -p /tmp/srt && chmod 700 /tmp/srt
+              dbus-run-session -- bash -c '\''
+                set -euo pipefail
+                export XDG_RUNTIME_DIR=/tmp/srt
+                export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
+                printf \"output HEADLESS-1 resolution 1280x720\n\" > /tmp/srt/conf
+                sway -c /tmp/srt/conf >/tmp/srt/sway.log 2>&1 &
+                SP=\$!
+                SOCK=\"\"
+                for i in \$(seq 1 25); do
+                  SOCK=\$(ls /tmp/srt/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
+                  if [[ -n \"\$SOCK\" ]]; then break; fi
+                  sleep 0.3
+                done
+                if [[ -z \"\$SOCK\" ]]; then cat /tmp/srt/sway.log; exit 1; fi
+                export SWAYSOCK=\"\$SOCK\"
+                export MONADSPACE_DESKTOP_BACKEND=tiling_ipc
+                /ws/target/release/monadspace daemon >/dev/null 2>&1 &
+                DP=\$!
+                sleep 0.8
+                /ws/target/release/monadspace switch 0 2
+                sleep 0.4
+                OUT=\$(/ws/target/release/monadspace status)
+                echo \"\$OUT\"
+                echo \"\$OUT\" | grep -Fq \"[2]\"
+                kill \$DP \$SP 2>/dev/null || true
+              '\''
             "
           '
 
