@@ -1,7 +1,13 @@
-//! Multi-desktop backend trait and implementations.
+//! Multi-desktop & cross-OS backend trait and implementations.
 
+#[cfg(target_os = "linux")]
 pub mod ewmh_x11;
+#[cfg(target_os = "linux")]
 pub mod tiling_ipc;
+#[cfg(target_os = "windows")]
+pub mod win32;
+#[cfg(target_os = "macos")]
+pub mod macos;
 
 use serde_json::Value;
 

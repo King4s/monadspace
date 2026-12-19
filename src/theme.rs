@@ -1,26 +1,30 @@
-//! Adaptive OS Theme & Compositor Richness Engine.
+//! Adaptive Cross-OS Theme & Compositor Richness Engine.
 //!
-//! Automatically aligns MonadSpace's native Rust UI with whatever desktop is running:
-//!   - Color scheme (Light / Dark) & exact OS accent color from:
+//! Automatically aligns MonadSpace's native Rust UI with whatever OS & desktop is running:
+//!   - Linux:
 //!       1. XDG Desktop Portal (`org.freedesktop.portal.Settings` — KDE, GNOME, Hyprland, Sway)
 //!       2. KDE `~/.config/kdeglobals` (`Colors:Window`, `Colors:View`, `Colors:Selection`)
 //!       3. GTK `~/.config/gtk-3.0/settings.ini` & `GTK_THEME`
-//!   - Visual richness tier (`Glass` / `Native` / `Minimal`) from live compositor & effects:
-//!       - `Glass`: active compositor + blur/translucency (e.g. KWin blur, Hyprland blur, Mica/Vibrancy)
-//!                  -> semi-transparent viewport, soft rounded corners (10 px), OS accent
-//!       - `Native`: full graphical desktop without glass/blur (e.g. Breeze Light/Dark, Adwaita)
-//!                  -> crisp opaque OS palette, standard corners (6 px)
-//!       - `Minimal`: lightweight / no compositor / classic tiling WM (i3, LXQt, bare X11)
-//!                  -> sharp corners (2 px), zero transparency, zero shadows, high contrast
+//!       4. Compositor/Blur via KWin D-Bus (`/Compositor`, `/Effects blur`), `hyprctl`, X11 `_NET_WM_CM_S0`
+//!       5. Real KWin Blur Behind (`_KDE_NET_WM_BLUR_BEHIND_REGION`) when `Glass` is active
+//!   - Windows 10/11:
+//!       - Registry `Personalize\AppsUseLightTheme`, `EnableTransparency`, `DWM\AccentColor`
+//!   - macOS:
+//!       - `defaults read -g AppleInterfaceStyle` + vibrancy (`Glass`)
 
 use std::env;
+#[cfg(target_os = "linux")]
 use std::fs;
+#[cfg(target_os = "linux")]
 use std::path::PathBuf;
+#[cfg(not(target_os = "windows"))]
 use std::process::Command;
 
 use egui::{Color32, CornerRadius, Shadow, Stroke, Visuals};
 use serde::{Deserialize, Serialize};
+#[cfg(target_os = "linux")]
 use zbus::zvariant::OwnedValue;
+#[cfg(target_os = "linux")]
 use zbus::{Connection, Proxy};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,6 +90,7 @@ pub struct OsTheme {
     pub surface_alpha: u8,
 }
 
+#[cfg(target_os = "linux")]
 fn parse_kde_rgb(val: &str) -> Option<Rgb> {
     let parts: Vec<&str> = val.trim().split(',').collect();
     if parts.len() >= 3 {
@@ -107,6 +112,7 @@ struct KdeGlobalsData {
     accent: Option<Rgb>,
 }
 
+#[cfg(target_os = "linux")]
 fn read_kdeglobals() -> KdeGlobalsData {
     let mut out = KdeGlobalsData::default();
     let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from(".config"));
@@ -147,6 +153,12 @@ fn read_kdeglobals() -> KdeGlobalsData {
     out
 }
 
+#[cfg(not(target_os = "linux"))]
+fn read_kdeglobals() -> KdeGlobalsData {
+    KdeGlobalsData::default()
+}
+
+#[cfg(target_os = "linux")]
 fn read_gtk_dark_hint() -> Option<ColorScheme> {
     if let Ok(t) = env::var("GTK_THEME") {
         if t.to_lowercase().contains("dark") {
@@ -175,17 +187,16 @@ fn read_gtk_dark_hint() -> Option<ColorScheme> {
     None
 }
 
+#[cfg(target_os = "linux")]
 async fn query_portal_and_kwin() -> (Option<ColorScheme>, Option<Rgb>, Option<bool>, Option<bool>) {
     let Ok(conn) = Connection::session().await else {
         return (None, None, None, None);
     };
-
     let mut portal_scheme: Option<ColorScheme> = None;
     let mut portal_accent: Option<Rgb> = None;
     let mut compositor_active: Option<bool> = None;
     let mut blur_active: Option<bool> = None;
 
-    // 1. XDG Desktop Portal (works on KDE Plasma, GNOME, Hyprland, Sway)
     if let Ok(proxy) = Proxy::new(
         &conn,
         "org.freedesktop.portal.Desktop",
@@ -198,7 +209,6 @@ async fn query_portal_and_kwin() -> (Option<ColorScheme>, Option<Rgb>, Option<bo
             .call::<_, _, OwnedValue>("Read", &("org.freedesktop.appearance", "color-scheme"))
             .await
         {
-            // Portal returns a(v) or v containing u32: 1=dark, 2=light
             let inner: Option<u32> = val
                 .downcast_ref::<zbus::zvariant::Value>()
                 .ok()
@@ -210,7 +220,6 @@ async fn query_portal_and_kwin() -> (Option<ColorScheme>, Option<Rgb>, Option<bo
                 _ => {}
             }
         }
-
         if let Ok(val) = proxy
             .call::<_, _, OwnedValue>("Read", &("org.freedesktop.appearance", "accent-color"))
             .await
@@ -236,7 +245,6 @@ async fn query_portal_and_kwin() -> (Option<ColorScheme>, Option<Rgb>, Option<bo
         }
     }
 
-    // 2. KDE KWin Compositor & Blur effect state
     if let Ok(comp) = Proxy::new(&conn, "org.kde.KWin", "/Compositor", "org.kde.kwin.Compositing").await {
         if let Ok(active) = comp.get_property::<bool>("active").await {
             compositor_active = Some(active);
@@ -247,14 +255,12 @@ async fn query_portal_and_kwin() -> (Option<ColorScheme>, Option<Rgb>, Option<bo
             blur_active = Some(loaded);
         }
     }
-
     (portal_scheme, portal_accent, compositor_active, blur_active)
 }
 
+#[cfg(target_os = "linux")]
 fn detect_non_kde_compositor() -> (bool, bool) {
-    // Wayland always has a compositor
     if env::var("WAYLAND_DISPLAY").map(|s| !s.is_empty()).unwrap_or(false) {
-        // Hyprland blur check
         if env::var("HYPRLAND_INSTANCE_SIGNATURE").is_ok() {
             if let Ok(out) = Command::new("hyprctl").args(["getoption", "decoration:blur:enabled"]).output() {
                 let s = String::from_utf8_lossy(&out.stdout);
@@ -265,11 +271,9 @@ fn detect_non_kde_compositor() -> (bool, bool) {
         }
         return (true, false);
     }
-    // Classic minimal tiling WMs on X11 -> default to Minimal unless compositor is running
     if env::var("I3SOCK").is_ok() {
         return (false, false);
     }
-    // Check X11 EWMH compositor selection owner (_NET_WM_CM_S0)
     if let Ok(out) = Command::new("xprop").args(["-root", "_NET_WM_CM_S0"]).output() {
         let s = String::from_utf8_lossy(&out.stdout);
         let has_cm = !s.contains("not found") && !s.contains("0x0");
@@ -278,12 +282,120 @@ fn detect_non_kde_compositor() -> (bool, bool) {
     (false, false)
 }
 
+/// Request KWin Blur Behind on X11/XWayland windows when Glass tier is active.
+#[cfg(target_os = "linux")]
+pub fn request_kwin_blur_behind(window_title: &str) {
+    let title = window_title.to_string();
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(250));
+        if let Ok(out) = Command::new("xdotool")
+            .args(["search", "--onlyvisible", "--name", &title])
+            .output()
+        {
+            if let Some(wid) = String::from_utf8_lossy(&out.stdout).lines().last() {
+                let wid = wid.trim();
+                if !wid.is_empty() {
+                    let _ = Command::new("xprop")
+                        .args(["-id", wid, "-f", "_KDE_NET_WM_BLUR_BEHIND_REGION", "32c", "-set", "_KDE_NET_WM_BLUR_BEHIND_REGION", "0"])
+                        .output();
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn request_kwin_blur_behind(_window_title: &str) {}
+
+#[cfg(target_os = "windows")]
+fn read_windows_registry_dword(subkey: &str, value_name: &str) -> Option<u32> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    };
+    let sub: Vec<u16> = OsStr::new(subkey).encode_wide().chain(std::iter::once(0)).collect();
+    let val: Vec<u16> = OsStr::new(value_name).encode_wide().chain(std::iter::once(0)).collect();
+    let mut hkey: HKEY = std::ptr::null_mut();
+    unsafe {
+        if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+            return None;
+        }
+        let mut data: u32 = 0;
+        let mut size: u32 = std::mem::size_of::<u32>() as u32;
+        let mut reg_type: u32 = 0;
+        let res = RegQueryValueExW(
+            hkey,
+            val.as_ptr(),
+            std::ptr::null_mut(),
+            &mut reg_type,
+            &mut data as *mut u32 as *mut u8,
+            &mut size,
+        );
+        RegCloseKey(hkey);
+        if res == 0 {
+            Some(data)
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn detect_windows_theme() -> (Option<ColorScheme>, Option<Rgb>, bool, bool) {
+    let light = read_windows_registry_dword(
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "AppsUseLightTheme",
+    );
+    let scheme = light.map(|v| if v == 0 { ColorScheme::Dark } else { ColorScheme::Light });
+
+    let transparency = read_windows_registry_dword(
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "EnableTransparency",
+    )
+    .map(|v| v != 0)
+    .unwrap_or(true);
+
+    // DWM AccentColor is stored as ABGR DWORD (0xAABBGGRR)
+    let accent = read_windows_registry_dword(r"Software\Microsoft\Windows\DWM", "AccentColor")
+        .map(|abgr| Rgb::new((abgr & 0xFF) as u8, ((abgr >> 8) & 0xFF) as u8, ((abgr >> 16) & 0xFF) as u8));
+
+    (scheme, accent, true, transparency)
+}
+
+#[cfg(target_os = "macos")]
+fn detect_macos_theme() -> (Option<ColorScheme>, Option<Rgb>, bool, bool) {
+    let dark = Command::new("defaults")
+        .args(["read", "-g", "AppleInterfaceStyle"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().eq_ignore_ascii_case("Dark"))
+        .unwrap_or(false);
+    let scheme = Some(if dark { ColorScheme::Dark } else { ColorScheme::Light });
+    (scheme, Some(Rgb::new(0, 122, 255)), true, true)
+}
+
 impl OsTheme {
     pub async fn detect_async(ui_style_override: &str) -> Self {
         let kde = read_kdeglobals();
-        let (portal_scheme, portal_accent, kwin_comp, kwin_blur) = query_portal_and_kwin().await;
 
-        // 1. Determine Light vs Dark
+        #[cfg(target_os = "linux")]
+        let (portal_scheme, portal_accent, kwin_comp, kwin_blur, base_source) = {
+            let (ps, pa, kc, kb) = query_portal_and_kwin().await;
+            (ps, pa, kc, kb, "linux")
+        };
+
+        #[cfg(target_os = "windows")]
+        let (portal_scheme, portal_accent, kwin_comp, kwin_blur, base_source) = {
+            let (s, a, c, b) = detect_windows_theme();
+            (s, a, Some(c), Some(b), "windows-registry")
+        };
+
+        #[cfg(target_os = "macos")]
+        let (portal_scheme, portal_accent, kwin_comp, kwin_blur, base_source) = {
+            let (s, a, c, b) = detect_macos_theme();
+            (s, a, Some(c), Some(b), "macos-defaults")
+        };
+
         let env_scheme = env::var("MONADSPACE_COLOR_SCHEME").ok().and_then(|s| {
             match s.trim().to_lowercase().as_str() {
                 "dark" => Some(ColorScheme::Dark),
@@ -292,34 +404,38 @@ impl OsTheme {
             }
         });
 
-        let kde_scheme = kde.window_bg.map(|bg| {
-            if bg.luma() < 128.0 {
-                ColorScheme::Dark
-            } else {
-                ColorScheme::Light
-            }
-        }).or_else(|| {
-            kde.scheme_name.as_deref().map(|n| {
-                if n.to_lowercase().contains("dark") {
-                    ColorScheme::Dark
-                } else {
-                    ColorScheme::Light
-                }
-            })
-        });
+        let kde_scheme = kde
+            .window_bg
+            .map(|bg| if bg.luma() < 128.0 { ColorScheme::Dark } else { ColorScheme::Light })
+            .or_else(|| {
+                kde.scheme_name.as_deref().map(|n| {
+                    if n.to_lowercase().contains("dark") {
+                        ColorScheme::Dark
+                    } else {
+                        ColorScheme::Light
+                    }
+                })
+            });
+
+        #[cfg(target_os = "linux")]
+        let gtk_hint = read_gtk_dark_hint();
+        #[cfg(not(target_os = "linux"))]
+        let gtk_hint: Option<ColorScheme> = None;
 
         let color_scheme = env_scheme
             .or(portal_scheme)
             .or(kde_scheme)
-            .or_else(read_gtk_dark_hint)
+            .or(gtk_hint)
             .unwrap_or(ColorScheme::Dark);
 
-        // 2. Determine Compositor & Blur -> SurfaceTier (Glass / Native / Minimal)
+        #[cfg(target_os = "linux")]
         let (compositor_active, blur_active) = match (kwin_comp, kwin_blur) {
             (Some(c), Some(b)) => (c, b),
             (Some(c), None) => (c, false),
             _ => detect_non_kde_compositor(),
         };
+        #[cfg(not(target_os = "linux"))]
+        let (compositor_active, blur_active) = (kwin_comp.unwrap_or(true), kwin_blur.unwrap_or(false));
 
         let glass_theme_hint = kde
             .scheme_name
@@ -360,13 +476,11 @@ impl OsTheme {
             }
         };
 
-        // 3. Build OS-matched color palette
-        let default_accent = Rgb::new(61, 174, 233); // KDE Breeze Blue
+        let default_accent = Rgb::new(61, 174, 233);
         let accent = portal_accent.or(kde.accent).unwrap_or(default_accent);
 
         let (window_bg, panel_bg, widget_bg, fg, muted_fg, border) = match color_scheme {
             ColorScheme::Light => {
-                // KDE Breeze Light / Adwaita Light defaults, overridden by kdeglobals if present
                 let w_bg = kde.window_bg.unwrap_or(Rgb::new(239, 240, 241));
                 let p_bg = kde.view_bg.unwrap_or(Rgb::new(252, 252, 252));
                 let btn_bg = kde.button_bg.unwrap_or(Rgb::new(247, 248, 249));
@@ -376,7 +490,6 @@ impl OsTheme {
                 (w_bg, p_bg, btn_bg, fg_c, muted, brd)
             }
             ColorScheme::Dark => {
-                // KDE Breeze Dark / Adwaita Dark defaults, overridden by kdeglobals if present
                 let w_bg = kde.window_bg.unwrap_or(Rgb::new(30, 33, 38));
                 let p_bg = kde.view_bg.unwrap_or(Rgb::new(22, 25, 30));
                 let btn_bg = kde.button_bg.unwrap_or(Rgb::new(43, 48, 56));
@@ -394,17 +507,21 @@ impl OsTheme {
         };
 
         let mut sources = Vec::new();
-        if env_style != "" || env_scheme.is_some() || (requested_style != "" && requested_style != "auto") {
+        if !env_style.is_empty() || env_scheme.is_some() || (!requested_style.is_empty() && requested_style != "auto") {
             sources.push("override");
         }
-        if portal_scheme.is_some() || portal_accent.is_some() {
-            sources.push("xdg-portal");
-        }
-        if kde.window_bg.is_some() || kde.scheme_name.is_some() {
-            sources.push("kdeglobals");
-        }
-        if kwin_comp.is_some() {
-            sources.push("kwin");
+        if base_source != "linux" {
+            sources.push(base_source);
+        } else {
+            if portal_scheme.is_some() || portal_accent.is_some() {
+                sources.push("xdg-portal");
+            }
+            if kde.window_bg.is_some() || kde.scheme_name.is_some() {
+                sources.push("kdeglobals");
+            }
+            if kwin_comp.is_some() {
+                sources.push("kwin");
+            }
         }
         if sources.is_empty() {
             sources.push("default");

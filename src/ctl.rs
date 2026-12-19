@@ -4,18 +4,29 @@ use std::io::{self, Write};
 use std::process::{Command, Stdio};
 
 use anyhow::Result;
-use serde_json::{json, Value};
+use serde_json::json;
+#[cfg(target_os = "linux")]
+use serde_json::Value;
+#[cfg(target_os = "linux")]
 use zbus::{Connection, Proxy};
 
-use crate::config::{Config, DesktopApp, LaunchEntry, WindowRule, WorkspaceConfig};
+use crate::config::{LaunchEntry, WindowRule, WorkspaceConfig};
+#[cfg(target_os = "linux")]
+use crate::config::{Config, DesktopApp};
+#[cfg(target_os = "linux")]
 use crate::daemon::{INTERFACE_NAME, OBJECT_PATH, SERVICE_NAME};
 use crate::i18n::{strings_map, tr, Lang};
 use crate::state::StateSnapshot;
 
+#[cfg(not(target_os = "linux"))]
+pub use crate::daemon_local::LocalClient as Client;
+
+#[cfg(target_os = "linux")]
 pub struct Client {
     conn: Connection,
 }
 
+#[cfg(target_os = "linux")]
 impl Client {
     pub async fn connect() -> Result<Self> {
         let conn = Connection::session().await?;

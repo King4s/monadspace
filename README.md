@@ -2,13 +2,28 @@
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Built%20with-Rust-orange.svg)](https://www.rust-lang.org/)
-[![Platform: Linux](https://img.shields.io/badge/Linux-KDE%20%7C%20X11%20%7C%20Wayland-1d99f3.svg)](#supported-platforms--backends)
+[![Platforms](https://img.shields.io/badge/OS-Linux%20%7C%20Windows%20%7C%20macOS-1d99f3.svg)](#supported-platforms--backends)
 
-**Cross-OS xmonad-style per-monitor workspaces, `greedyView`, automatic app launching, auto-move window rules, floating scratchpad, and per-workspace layouts — without replacing your desktop environment.**
+> [!IMPORTANT]
+> ## Quick 1-Line Install (Auto-Detects OS, Architecture & Desktop · SHA-256 Verified)
+>
+> **Linux (`x86_64` / `arm64`) & macOS (`arm64`):**
+> ```bash
+> curl -fsSL https://raw.githubusercontent.com/King4s/monadspace/main/install-curl.sh | bash
+> ```
+>
+> **Windows 10 / 11 (PowerShell):**
+> ```powershell
+> irm https://raw.githubusercontent.com/King4s/monadspace/main/install.ps1 | iex
+> ```
+>
+> No root/admin required · Automatic update popup with changelog · Auto-activates KDE Plasma 5 & 6 live without logout.
 
-Built in **Rust** (`monadspace`, single native binary, zero Python/Qt runtime dependencies) with a pluggable backend architecture designed to expand across operating systems — starting with **Linux** (KDE Plasma 5 & 6, X11/EWMH desktops, Hyprland/Sway/i3) and planned **Windows** and **macOS** backends.
+**Cross-OS xmonad-style per-monitor workspaces, `greedyView`, automatic app launching, auto-move window rules, floating scratchpad, per-workspace layouts, and adaptive OS visuals — without replacing your desktop environment.**
 
-> *Dansk kort intro:* Savner du xmonads uafhængige workspaces pr. skærm, automatisk opstart af programmer på bestemte workspaces og automatisk placering af vinduer — uden at skifte desktop environment? **MonadSpace** samler det hele i én hurtig Rust-binær med et lille panelikon der udvider opad, automatisk OS-sprog og en færdig `.deb`-pakke.
+Built in **Rust** (`monadspace`, single native binary, zero Python/Qt runtime dependencies) with pluggable backends for **Linux** (KDE Plasma 5 & 6, X11/EWMH desktops, Hyprland/Sway/i3), **Windows 10/11** (Win32 API), and **macOS**.
+
+> *Dansk kort intro:* Savner du xmonads uafhængige workspaces pr. skærm, automatisk opstart af programmer på bestemte workspaces og automatisk placering af vinduer — uden at skifte desktop environment? **MonadSpace** samler det hele i én hurtig Rust-binær med et lille panelikon der udvider opad, automatisk OS-sprog, adaptivt OS-tema og 1-linjes `curl`-installation.
 
 ---
 

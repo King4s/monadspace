@@ -18,8 +18,12 @@ use serde_json::Value;
 
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const RELEASES_API_URL: &str = "https://api.github.com/repos/King4s/monadspace/releases/latest";
+#[allow(dead_code)]
 pub const INSTALL_CURL_URL: &str =
     "https://raw.githubusercontent.com/King4s/monadspace/main/install-curl.sh";
+#[allow(dead_code)]
+pub const INSTALL_PS1_URL: &str =
+    "https://raw.githubusercontent.com/King4s/monadspace/main/install.ps1";
 const CHECK_INTERVAL_SECS: u64 = 24 * 60 * 60;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -211,10 +215,20 @@ pub fn check_for_update(force: bool) -> (Option<UpdateInfo>, String) {
     }
 }
 
-/// Runs the official SHA-256-verified universal curl installer to update MonadSpace in-place.
+/// Runs the official SHA-256-verified installer to update MonadSpace in-place.
 pub fn run_self_update() -> Result<String> {
-    let cmd = format!("curl -fsSL {} | bash", INSTALL_CURL_URL);
-    let out = Command::new("bash").args(["-c", &cmd]).output()?;
+    #[cfg(target_os = "windows")]
+    let out = {
+        let cmd = format!("irm {} | iex", INSTALL_PS1_URL);
+        Command::new("powershell")
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", &cmd])
+            .output()?
+    };
+    #[cfg(not(target_os = "windows"))]
+    let out = {
+        let cmd = format!("curl -fsSL {} | bash", INSTALL_CURL_URL);
+        Command::new("bash").args(["-c", &cmd]).output()?
+    };
     let stdout = String::from_utf8_lossy(&out.stdout).to_string();
     let stderr = String::from_utf8_lossy(&out.stderr).to_string();
     if !out.status.success() {

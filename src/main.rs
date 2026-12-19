@@ -3,7 +3,10 @@
 mod backends;
 mod config;
 mod ctl;
+#[cfg(target_os = "linux")]
 mod daemon;
+#[cfg(not(target_os = "linux"))]
+mod daemon_local;
 mod gui;
 mod i18n;
 mod state;
@@ -113,7 +116,16 @@ fn main() -> Result<()> {
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build()?;
     rt.block_on(async move {
         match cli.command {
-            Some(Commands::Daemon) => daemon::run_daemon().await?,
+            Some(Commands::Daemon) => {
+                #[cfg(target_os = "linux")]
+                {
+                    daemon::run_daemon().await?;
+                }
+                #[cfg(not(target_os = "linux"))]
+                {
+                    daemon_local::run_daemon().await?;
+                }
+            }
             None | Some(Commands::Tui) => {
                 let c = ctl::Client::connect().await?;
                 ctl::run_tui(&c).await?;

@@ -1,4 +1,6 @@
-//! Pure-Rust Session D-Bus daemon (`dk.kde.XmonadWorkspaces` at `/Manager`).
+#![cfg(target_os = "linux")]
+
+//! Pure-Rust Session D-Bus daemon (`io.monadspace.Daemon` at `/Manager`).
 
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::env;

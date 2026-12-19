@@ -633,6 +633,7 @@ pub fn run_config_gui() -> Result<()> {
     let mut vp = egui::ViewportBuilder::default().with_inner_size([820.0, 640.0]);
     if theme.is_transparent() {
         vp = vp.with_transparent(true);
+        crate::theme::request_kwin_blur_behind(&title);
     }
     let opts = eframe::NativeOptions {
         viewport: vp,
@@ -660,6 +661,7 @@ pub fn run_jump_gui() -> Result<()> {
         .with_always_on_top();
     if theme.is_transparent() {
         vp = vp.with_transparent(true);
+        crate::theme::request_kwin_blur_behind(&title);
     }
     let opts = eframe::NativeOptions {
         viewport: vp,
@@ -846,6 +848,7 @@ pub fn run_update_dialog() -> Result<()> {
         .with_always_on_top();
     if theme.is_transparent() {
         vp = vp.with_transparent(true);
+        crate::theme::request_kwin_blur_behind(&title);
     }
     let opts = eframe::NativeOptions {
         viewport: vp,
