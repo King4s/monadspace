@@ -41,15 +41,15 @@ echo "==> Detected: ${DISTRO} (desktop: ${DE}, arch: ${ARCH})"
 
 echo "==> Fetching latest MonadSpace release from GitHub (${REPO})..."
 RELEASE_JSON="$(curl -fsSL -H "Accept: application/vnd.github+json" -H "User-Agent: monadspace-installer" "$API_URL")"
-TAG="$(printf '%s' "$RELEASE_JSON" | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')"
+TAG="$(printf '%s' "$RELEASE_JSON" | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"[^"]+"' | cut -d'"' -f4 | sed -n '1p')"
 
 find_asset_url() {
   local ext="$1"
   printf '%s' "$RELEASE_JSON" \
-    | grep '"browser_download_url"' \
-    | sed -E 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
+    | grep -oE '"browser_download_url"[[:space:]]*:[[:space:]]*"[^"]+"' \
+    | cut -d'"' -f4 \
     | grep -F -- "$ext" \
-    | head -n1 || true
+    | sed -n '1p' || true
 }
 
 TAR_URL="$(find_asset_url "-linux-x86_64.tar.gz")"
