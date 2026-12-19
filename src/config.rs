@@ -250,6 +250,7 @@ pub fn config_path() -> PathBuf {
     base.join("monadspace").join("config.json")
 }
 
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn state_cache_path() -> PathBuf {
     let base = env::var("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
@@ -284,6 +285,7 @@ pub fn save_config(cfg: &Config) -> Result<()> {
 
 /// Scans standard XDG `.desktop` application directories so the configurator
 /// and snapshot recipe builder can offer real installed programs.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub fn scan_desktop_apps() -> Vec<DesktopApp> {
     let mut dirs_to_scan = vec![PathBuf::from("/usr/share/applications")];
     if let Some(data) = dirs::data_local_dir() {

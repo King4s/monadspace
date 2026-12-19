@@ -1,0 +1,189 @@
+name: Cross-OS CI & Weekly Distro Canary
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Weekly canary every Monday 06:00 UTC to catch upstream OS/WM/glibc changes early
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  build-and-test:
+    name: Build & Test (${{ matrix.label }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            label: linux-x86_64
+          - os: ubuntu-24.04-arm
+            label: linux-aarch64
+          - os: windows-latest
+            label: windows-x86_64
+          - os: macos-latest
+            label: macos-aarch64
+
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libx11-dev libxkbcommon-dev libwayland-dev libegl-dev libgl-dev
+
+      - name: Install Rust stable
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Run unit tests & build release (deny warnings)
+        env:
+          RUSTFLAGS: "-D warnings"
+        run: |
+          cargo test
+          cargo build --release
+
+      - name: Verify Linux GLIBC floor (<= 2.39)
+        if: runner.os == 'Linux'
+        run: |
+          MAX_GLIBC="$(objdump -T target/release/monadspace | grep -oE 'GLIBC_[0-9]+\.[0-9]+' | sort -Vu | tail -n1)"
+          echo "Max required GLIBC symbol: $MAX_GLIBC"
+          HIGHEST="$(printf '%s\nGLIBC_2.39\n' "$MAX_GLIBC" | sort -Vu | tail -n1)"
+          if [[ "$HIGHEST" != "GLIBC_2.39" ]]; then
+            echo "ERROR: binary requires $MAX_GLIBC (> GLIBC_2.39), which would break Ubuntu 24.04 LTS!" >&2
+            exit 1
+          fi
+
+      - name: Validate KWin script JS syntax
+        if: matrix.label == 'linux-x86_64'
+        run: node --check kwin-script/contents/code/main.js
+
+      - name: Upload Linux x86_64 binary for live distro canary
+        if: matrix.label == 'linux-x86_64'
+        uses: actions/upload-artifact@v7
+        with:
+          name: monadspace-linux-x86_64
+          path: target/release/monadspace
+          retention-days: 1
+
+  distro-canary:
+    name: Live Distro Canary (Plasma 5.27, Arch i3/Sway, Fedora)
+    needs: build-and-test
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download built Linux binary
+        uses: actions/download-artifact@v8
+        with:
+          name: monadspace-linux-x86_64
+          path: target/release
+
+      - name: Make binary executable
+        run: chmod +x target/release/monadspace
+
+      - name: Canary 1 — Ubuntu 24.04 LTS + KDE Plasma 5.27 (kwin_x11)
+        run: |
+          docker run --rm -v "$PWD:/ws:ro" ubuntu:24.04 bash -lc '
+            set -euo pipefail
+            export DEBIAN_FRONTEND=noninteractive
+            apt-get update -qq
+            apt-get install -y -qq --no-install-recommends xvfb xterm dbus-x11 kwin-x11 qdbus-qt5 >/dev/null
+            Xvfb :57 -screen 0 1600x900x24 >/dev/null 2>&1 &
+            XP=$!
+            sleep 0.5
+            DISPLAY=:57 dbus-run-session -- bash -c "
+              set -euo pipefail
+              export QT_QPA_PLATFORM=xcb
+              export LIBGL_ALWAYS_SOFTWARE=1
+              export MONADSPACE_CONFIG=/tmp/cfg.json
+              printf '\''{\"desktop_backend\":\"kwin\",\"num_workspaces\":4,\"workspace_model\":\"xmonad_global\",\"virtual_split_screens\":2,\"auto_tile\":true,\"show_osd\":false,\"rules\":[{\"match\":\"xterm\",\"screen\":1,\"ws\":2}]}'\'' > \$MONADSPACE_CONFIG
+              QDBUS=\$(command -v qdbus || echo /usr/lib/qt5/bin/qdbus)
+              kwin_x11 --replace >/tmp/kwin.log 2>&1 &
+              KP=\$!
+              for i in \$(seq 1 30); do
+                if \$QDBUS org.kde.KWin /Scripting >/dev/null 2>&1; then break; fi
+                sleep 0.3
+              done
+              /ws/target/release/monadspace daemon >/tmp/d.log 2>&1 &
+              DP=\$!
+              sleep 0.8
+              SID=\$(\$QDBUS org.kde.KWin /Scripting loadScript /ws/kwin-script/contents/code/main.js monadspace)
+              \$QDBUS org.kde.KWin \"/\$SID\" org.kde.kwin.Script.run
+              sleep 0.8
+              xterm -title CanaryTerm -e sleep 10 >/dev/null 2>&1 &
+              XTP=\$!
+              sleep 1.2
+              /ws/target/release/monadspace switch 0 2
+              sleep 0.6
+              OUT=\$(/ws/target/release/monadspace status)
+              echo \"\$OUT\"
+              echo \"\$OUT\" | grep -q \"S0 | WS 2\"
+              kill \$XTP \$DP \$KP 2>/dev/null || true
+            "
+            kill $XP 2>/dev/null || true
+          '
+
+      - name: Canary 2 — Arch Linux (rolling) + Native i3 & Sway
+        run: |
+          docker run --rm -v "$PWD:/ws:ro" archlinux:latest bash -lc '
+            set -euo pipefail
+            pacman -Sy --noconfirm i3-wm sway xorg-server-xvfb dbus >/dev/null 2>&1
+            # Test native i3
+            Xvfb :58 -screen 0 1280x720x24 >/dev/null 2>&1 &
+            XP=$!
+            sleep 0.5
+            DISPLAY=:58 dbus-run-session -- bash -c "
+              set -euo pipefail
+              mkdir -p /tmp/i3c && printf \"font pango:monospace 8\n\" > /tmp/i3c/conf
+              i3 -c /tmp/i3c/conf >/dev/null 2>&1 &
+              IP=\$!
+              sleep 1.0
+              export I3SOCK=\$(i3 --get-socketpath)
+              export MONADSPACE_DESKTOP_BACKEND=tiling_ipc
+              /ws/target/release/monadspace daemon >/dev/null 2>&1 &
+              DP=\$!
+              sleep 0.8
+              /ws/target/release/monadspace switch 0 2
+              sleep 0.4
+              /ws/target/release/monadspace status | grep -q \"\[2\]\"
+              kill \$DP \$IP 2>/dev/null || true
+            "
+            kill $XP 2>/dev/null || true
+            # Test native headless Sway
+            mkdir -p /tmp/srt && chmod 700 /tmp/srt
+            dbus-run-session -- bash -c "
+              set -euo pipefail
+              export XDG_RUNTIME_DIR=/tmp/srt
+              export WLR_BACKENDS=headless WLR_LIBINPUT_NO_DEVICES=1 WLR_RENDERER=pixman
+              printf \"output HEADLESS-1 resolution 1280x720\n\" > /tmp/srt/conf
+              sway -c /tmp/srt/conf >/dev/null 2>&1 &
+              SP=\$!
+              for i in \$(seq 1 20); do
+                SOCK=\$(ls /tmp/srt/sway-ipc.*.sock 2>/dev/null | head -n1 || true)
+                if [[ -n \"\$SOCK\" ]]; then break; fi
+                sleep 0.3
+              done
+              export SWAYSOCK=\"\$SOCK\"
+              export MONADSPACE_DESKTOP_BACKEND=tiling_ipc
+              /ws/target/release/monadspace daemon >/dev/null 2>&1 &
+              DP=\$!
+              sleep 0.8
+              /ws/target/release/monadspace switch 0 2
+              sleep 0.4
+              /ws/target/release/monadspace status | grep -q \"\[2\]\"
+              kill \$DP \$SP 2>/dev/null || true
+            "
+          '
+
+      - name: Canary 3 — Fedora latest binary compatibility & curl installer check
+        run: |
+          docker run --rm -v "$PWD:/ws:ro" fedora:latest bash -lc '
+            set -euo pipefail
+            /ws/target/release/monadspace --version
+            bash -n /ws/install-curl.sh
+          '
