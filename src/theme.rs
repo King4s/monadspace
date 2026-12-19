@@ -468,7 +468,7 @@ impl OsTheme {
         visuals.extreme_bg_color = extreme;
         visuals.window_corner_radius = r;
         visuals.menu_corner_radius = small_r;
-        visuals.window_stroke = Stroke::new(1.0, border_c);
+        visuals.window_stroke = Stroke::new(1.0_f32, border_c);
 
         visuals.window_shadow = match self.surface_tier {
             SurfaceTier::Minimal => Shadow::NONE,
@@ -488,36 +488,36 @@ impl OsTheme {
         visuals.popup_shadow = visuals.window_shadow;
 
         visuals.selection.bg_fill = self.accent.to_c32(if self.color_scheme == ColorScheme::Light { 55 } else { 95 });
-        visuals.selection.stroke = Stroke::new(1.2, accent_c);
+        visuals.selection.stroke = Stroke::new(1.2_f32, accent_c);
 
         visuals.widgets.noninteractive.bg_fill = bg;
         visuals.widgets.noninteractive.weak_bg_fill = faint;
-        visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0, border_c);
-        visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0, fg);
+        visuals.widgets.noninteractive.bg_stroke = Stroke::new(1.0_f32, border_c);
+        visuals.widgets.noninteractive.fg_stroke = Stroke::new(1.0_f32, fg);
         visuals.widgets.noninteractive.corner_radius = small_r;
 
         visuals.widgets.inactive.bg_fill = btn;
         visuals.widgets.inactive.weak_bg_fill = btn;
-        visuals.widgets.inactive.bg_stroke = Stroke::new(1.0, border_c);
-        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0, fg);
+        visuals.widgets.inactive.bg_stroke = Stroke::new(1.0_f32, border_c);
+        visuals.widgets.inactive.fg_stroke = Stroke::new(1.0_f32, fg);
         visuals.widgets.inactive.corner_radius = small_r;
 
         visuals.widgets.hovered.bg_fill = hover_bg;
         visuals.widgets.hovered.weak_bg_fill = hover_bg;
-        visuals.widgets.hovered.bg_stroke = Stroke::new(1.2, accent_c);
-        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0, fg);
+        visuals.widgets.hovered.bg_stroke = Stroke::new(1.2_f32, accent_c);
+        visuals.widgets.hovered.fg_stroke = Stroke::new(1.0_f32, fg);
         visuals.widgets.hovered.corner_radius = small_r;
 
         visuals.widgets.active.bg_fill = active_bg;
         visuals.widgets.active.weak_bg_fill = active_bg;
-        visuals.widgets.active.bg_stroke = Stroke::new(1.2, accent_c);
-        visuals.widgets.active.fg_stroke = Stroke::new(1.2, on_accent);
+        visuals.widgets.active.bg_stroke = Stroke::new(1.2_f32, accent_c);
+        visuals.widgets.active.fg_stroke = Stroke::new(1.2_f32, on_accent);
         visuals.widgets.active.corner_radius = small_r;
 
         visuals.widgets.open.bg_fill = hover_bg;
         visuals.widgets.open.weak_bg_fill = hover_bg;
-        visuals.widgets.open.bg_stroke = Stroke::new(1.2, accent_c);
-        visuals.widgets.open.fg_stroke = Stroke::new(1.0, fg);
+        visuals.widgets.open.bg_stroke = Stroke::new(1.2_f32, accent_c);
+        visuals.widgets.open.fg_stroke = Stroke::new(1.0_f32, fg);
         visuals.widgets.open.corner_radius = small_r;
 
         ctx.set_visuals(visuals);

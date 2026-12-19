@@ -155,7 +155,7 @@ impl DesktopBackend for TilingIpcBackend {
         }
 
         StateSnapshot {
-            version: "1.2.0".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
             lang: self.lang.code().into(),
             desktop_backend: self.wm.into(),
             workspace_model: "native".into(),
@@ -171,6 +171,7 @@ impl DesktopBackend for TilingIpcBackend {
             screens,
             windows,
             focused_screen: 0,
+            update_available: None,
         }
     }
 }

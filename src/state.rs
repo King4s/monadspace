@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::config::WorkspaceConfig;
+use crate::updater::UpdateInfo;
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct ScreenState {
@@ -87,9 +88,11 @@ pub struct StateSnapshot {
     pub windows: Vec<WindowState>,
     #[serde(default)]
     pub focused_screen: i32,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update_available: Option<UpdateInfo>,
 }
 
-fn default_version() -> String { "1.2.0".into() }
+fn default_version() -> String { env!("CARGO_PKG_VERSION").into() }
 fn default_lang() -> String { "en".into() }
 fn default_kwin() -> String { "kwin".into() }
 fn default_model() -> String { "xmonad_global".into() }
@@ -117,6 +120,7 @@ impl Default for StateSnapshot {
             screens: vec![],
             windows: vec![],
             focused_screen: 0,
+            update_available: None,
         }
     }
 }

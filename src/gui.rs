@@ -321,6 +321,38 @@ impl ConfigApp {
         ui.checkbox(&mut self.cfg.auto_tile, tr(l, "auto_tile"));
         ui.checkbox(&mut self.cfg.hide_from_taskbar, tr(l, "hide_taskbar"));
         ui.checkbox(&mut self.cfg.show_osd, tr(l, "show_osd"));
+        ui.horizontal(|ui| {
+            ui.checkbox(&mut self.cfg.auto_check_updates, tr(l, "auto_check_updates"));
+            if ui.button(tr(l, "check_updates")).clicked() {
+                let (info, latest) = crate::updater::check_for_update(true);
+                if let Some(u) = info {
+                    self.status_msg = format!(
+                        "{}: v{} -> v{} ({})",
+                        tr(l, "update_available"),
+                        u.current_version,
+                        u.latest_version,
+                        u.release_url
+                    );
+                    self.state.update_available = Some(u);
+                } else if !latest.is_empty() {
+                    self.status_msg = format!("{} (v{})", tr(l, "up_to_date"), latest);
+                }
+            }
+        });
+        if let Some(ref upd) = self.state.update_available {
+            ui.horizontal(|ui| {
+                ui.colored_label(
+                    self.theme.accent.to_c32(255),
+                    format!(
+                        "{}: v{} -> v{}",
+                        tr(l, "update_available"),
+                        upd.current_version,
+                        upd.latest_version
+                    ),
+                );
+                ui.hyperlink_to("GitHub Release", &upd.release_url);
+            });
+        }
 
         ui.add_space(10.0);
         ui.heading(tr(l, "workspaces"));

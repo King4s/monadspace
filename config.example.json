@@ -9,6 +9,7 @@
   "auto_tile": true,
   "hide_from_taskbar": true,
   "show_osd": true,
+  "auto_check_updates": true,
   "pending_route_ttl": 15,
   "panel_top_margin": 6,
   "panel_bottom_margin": 48,

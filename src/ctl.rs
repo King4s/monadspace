@@ -144,6 +144,15 @@ pub fn print_status(state: &StateSnapshot, lang: Lang) {
             act
         );
     }
+    if let Some(upd) = &state.update_available {
+        println!(
+            "\n  ⬆ {}: v{} -> v{}  ({})",
+            tr(lang, "update_available"),
+            upd.current_version,
+            upd.latest_version,
+            upd.release_url
+        );
+    }
     println!();
 }
 

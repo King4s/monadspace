@@ -66,6 +66,8 @@ MonadSpace inspects **XDG Desktop Portal** (`color-scheme` & `accent-color`), **
   * Automatically reads Light/Dark mode and exact OS accent color via **XDG Desktop Portal**, **KDE `kdeglobals`**, and **GTK settings**, plus detects whether compositing & blur are active (`KWin` / `Hyprland` / `X11`).
   * Renders **`Glass`** (translucent viewport, 10 px soft corners) on full glass/blur desktops, **`Native`** (crisp opaque OS palette, 6 px corners) on standard Breeze/Adwaita desktops, and **`Minimal`** (sharp 2 px corners, zero shadows/transparency) on lightweight/non-composited WMs.
   * Inspect what was detected anytime with `monadspace theme`.
+* **Automatic Update Check (`auto_check_updates` / `monadspace check-update`):**
+  * Non-blocking 24h-cached background check against GitHub Releases (toggleable in Settings or `config.json`), displaying an update banner in the Plasmoid popup, Settings GUI, and `monadspace status` whenever a newer version is released.
 * **Automatic OS Language Support (i18n):**
   * Reads your OS locale (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`, or override via `MONADSPACE_LANG`) across the Rust CLI/TUI, native Rust `egui` Configurator & Quick-Switcher, KWin OSD, and Plasma 6 Plasmoid.
   * Built-in translations: **English (`en`), Danish (`da`), German (`de`), Swedish (`sv`), Norwegian (`nb`/`nn`), French (`fr`), Spanish (`es`), Dutch (`nl`), Polish (`pl`)**.
@@ -76,10 +78,10 @@ MonadSpace inspects **XDG Desktop Portal** (`color-scheme` & `accent-color`), **
 
 ### Option 1: Install `.deb` Package (Kubuntu / Ubuntu / Debian — Recommended)
 
-Download `monadspace_1.2.0_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
+Download `monadspace_2026.1219.1515_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
 
 ```bash
-sudo apt install ./monadspace_1.2.0_amd64.deb
+sudo apt install ./monadspace_2026.1219.1515_amd64.deb
 monadspace setup
 ```
 
@@ -102,7 +104,7 @@ chmod +x install.sh uninstall.sh build-deb.sh
 
 ```bash
 ./build-deb.sh
-# Output: ./monadspace_1.1.0_amd64.deb
+# Output: ./monadspace_2026.1219.1515_amd64.deb
 ```
 
 ---

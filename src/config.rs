@@ -105,6 +105,8 @@ pub struct Config {
     pub hide_from_taskbar: bool,
     #[serde(default = "default_true")]
     pub show_osd: bool,
+    #[serde(default = "default_true")]
+    pub auto_check_updates: bool,
     #[serde(default = "default_ttl")]
     pub pending_route_ttl: u64,
     #[serde(default = "default_top_margin")]
@@ -224,6 +226,7 @@ impl Default for Config {
             auto_tile: true,
             hide_from_taskbar: true,
             show_osd: true,
+            auto_check_updates: true,
             pending_route_ttl: default_ttl(),
             panel_top_margin: default_top_margin(),
             panel_bottom_margin: default_bottom_margin(),

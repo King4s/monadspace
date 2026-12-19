@@ -137,6 +137,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Da, "osd_scratchpad_start") => "Starter Scratchpad...",
         (Lang::Da, "osd_layout") => "Layout",
         (Lang::Da, "osd_focus") => "Fokus",
+        (Lang::Da, "auto_check_updates") => "Tjek automatisk for nye versioner",
+        (Lang::Da, "check_updates") => "Tjek for opdatering",
+        (Lang::Da, "update_available") => "Ny version tilgængelig",
+        (Lang::Da, "up_to_date") => "Du har nyeste version",
 
         // --- German ---
         (Lang::De, "app_title") => "MonadSpace",
@@ -193,6 +197,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::De, "osd_scratchpad_start") => "Starte Scratchpad...",
         (Lang::De, "osd_layout") => "Layout",
         (Lang::De, "osd_focus") => "Fokus",
+        (Lang::De, "auto_check_updates") => "Automatisch nach Updates suchen",
+        (Lang::De, "check_updates") => "Nach Updates suchen",
+        (Lang::De, "update_available") => "Neue Version verfügbar",
+        (Lang::De, "up_to_date") => "Bereits aktuell",
 
         // --- Swedish ---
         (Lang::Sv, "screen") => "Skärm",
@@ -358,6 +366,10 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (_, "osd_scratchpad_start") => "Starting Scratchpad...",
         (_, "osd_layout") => "Layout",
         (_, "osd_focus") => "Focus",
+        (_, "auto_check_updates") => "Check for updates automatically",
+        (_, "check_updates") => "Check for updates",
+        (_, "update_available") => "Update available",
+        (_, "up_to_date") => "Up to date",
         _ => "",
     }
 }
@@ -417,6 +429,10 @@ pub const ALL_KEYS: &[&str] = &[
     "osd_scratchpad_start",
     "osd_layout",
     "osd_focus",
+    "auto_check_updates",
+    "check_updates",
+    "update_available",
+    "up_to_date",
 ];
 
 pub fn strings_map(lang: Lang) -> BTreeMap<String, String> {

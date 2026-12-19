@@ -8,6 +8,7 @@ mod gui;
 mod i18n;
 mod state;
 mod theme;
+mod updater;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -18,7 +19,7 @@ use crate::i18n::Lang;
 #[derive(Parser)]
 #[command(
     name = "monadspace",
-    version = "1.2.0",
+    version = env!("CARGO_PKG_VERSION"),
     about = "Cross-OS xmonad-style per-monitor workspaces, greedyView, auto-launch & scratchpad (Rust)"
 )]
 struct Cli {
@@ -46,6 +47,12 @@ enum Commands {
     I18n,
     /// Inspect detected OS theme, accent color & compositor visual tier (glass / native / minimal)
     Theme,
+    /// Check GitHub Releases for a newer version of MonadSpace
+    CheckUpdate {
+        /// Output raw JSON
+        #[arg(long)]
+        json: bool,
+    },
     /// Switch a specific monitor to a workspace
     Switch { screen: i32, ws: u32 },
     /// Swap workspaces between monitors (xmonad swap)
@@ -113,6 +120,40 @@ fn main() -> Result<()> {
                 let cfg = config::load_config();
                 let t = theme::OsTheme::detect_async(&cfg.ui_style).await;
                 println!("{}", serde_json::to_string_pretty(&t)?);
+            }
+            Some(Commands::CheckUpdate { json: as_json }) => {
+                let (info, latest) = tokio::task::spawn_blocking(|| updater::check_for_update(true)).await?;
+                if as_json {
+                    println!(
+                        "{}",
+                        serde_json::to_string_pretty(&json!({
+                            "current": updater::CURRENT_VERSION,
+                            "latest": latest,
+                            "update_available": info
+                        }))?
+                    );
+                } else {
+                    let lang = Lang::detect();
+                    if let Some(u) = info {
+                        println!(
+                            "⬆ {}: v{} -> v{}\n  Release: {}\n  Package: {}",
+                            i18n::tr(lang, "update_available"),
+                            u.current_version,
+                            u.latest_version,
+                            u.release_url,
+                            if u.deb_url.is_empty() { "-" } else { &u.deb_url }
+                        );
+                    } else if latest.is_empty() {
+                        println!("Could not reach GitHub Releases (current: v{}).", updater::CURRENT_VERSION);
+                    } else {
+                        println!(
+                            "✓ {} (v{}, latest: v{})",
+                            i18n::tr(lang, "up_to_date"),
+                            updater::CURRENT_VERSION,
+                            latest
+                        );
+                    }
+                }
             }
             Some(Commands::Switch { screen, ws }) => {
                 let c = ctl::Client::connect().await?;
@@ -240,9 +281,18 @@ fn run_kde_setup() -> Result<()> {
     }
 
     let _ = Command::new(qdbus).args(["org.kde.KWin", "/Scripting", "unloadScript", "monadspace"]).status();
-    let _ = Command::new(qdbus)
+    if let Ok(out) = Command::new(qdbus)
         .args(["org.kde.KWin", "/Scripting", "loadScript", &script_path.to_string_lossy(), "monadspace"])
-        .status();
+        .output()
+    {
+        let sid = String::from_utf8_lossy(&out.stdout).trim().to_string();
+        if !sid.is_empty() && sid.chars().all(|c| c.is_ascii_digit()) {
+            // Plasma 5 KWin requires explicit `/<id> org.kde.kwin.Script.run`
+            let _ = Command::new(qdbus)
+                .args(["org.kde.KWin", &format!("/{sid}"), "org.kde.kwin.Script.run"])
+                .status();
+        }
+    }
     let _ = Command::new(qdbus).args(["org.kde.KWin", "/Scripting", "start"]).status();
 
     let js = r#"

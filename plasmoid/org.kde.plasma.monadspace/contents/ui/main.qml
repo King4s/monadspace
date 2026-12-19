@@ -198,13 +198,28 @@ PlasmoidItem {
             Layout.fillWidth: true
             Kirigami.Heading {
                 level: 4
-                text: root.t("app_title", "Xmonad Workspaces")
+                text: root.t("app_title", "MonadSpace")
                 Layout.fillWidth: true
             }
             PlasmaComponents.Label {
                 text: (root.stateObj.workspace_model || "xmonad_global")
                 opacity: 0.7
                 font.pixelSize: 11
+            }
+        }
+
+        // Update available banner (shown only when a newer GitHub release is detected)
+        PlasmaComponents.Button {
+            visible: Boolean(root.stateObj.update_available && root.stateObj.update_available.latest_version)
+            Layout.fillWidth: true
+            highlighted: true
+            text: "⬆ " + root.t("update_available", "Update available") + ": v" +
+                  ((root.stateObj.update_available && root.stateObj.update_available.latest_version) || "")
+            onClicked: {
+                var url = root.stateObj.update_available && root.stateObj.update_available.release_url;
+                if (url) {
+                    Qt.openUrlExternally(url);
+                }
             }
         }
 

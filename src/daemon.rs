@@ -23,6 +23,7 @@ use crate::config::{
 };
 use crate::i18n::{strings_map, Lang};
 use crate::state::StateSnapshot;
+use crate::updater::{check_for_update, UpdateInfo};
 
 pub const SERVICE_NAME: &str = "io.monadspace.Daemon";
 pub const OBJECT_PATH: &str = "/Manager";
@@ -47,6 +48,7 @@ struct Inner {
     recent_launches: HashMap<String, Instant>,
     pending_routes: Vec<PendingRoute>,
     scratchpad_pid: i32,
+    update_info: Option<UpdateInfo>,
 }
 
 #[derive(Clone)]
@@ -525,6 +527,7 @@ impl XmonadManager {
             let enriched = {
                 let mut g = self.inner.lock().unwrap();
                 parsed.lang = g.lang.code().to_string();
+                parsed.update_available = g.update_info.clone();
                 g.state = parsed.clone();
                 serde_json::to_string(&parsed).unwrap_or(state_json)
             };
@@ -535,10 +538,32 @@ impl XmonadManager {
 
     async fn get_state(&self) -> String {
         let mut g = self.inner.lock().unwrap();
+        let upd = g.update_info.clone();
         if let Some(be) = g.alt_backend.as_mut() {
-            g.state = be.get_state();
+            let mut st = be.get_state();
+            st.update_available = upd;
+            g.state = st;
+        } else {
+            g.state.update_available = upd;
         }
         serde_json::to_string(&g.state).unwrap_or_else(|_| "{}".into())
+    }
+
+    async fn check_update(&self, force: bool) -> String {
+        let (info, latest) = tokio::task::spawn_blocking(move || check_for_update(force))
+            .await
+            .unwrap_or((None, String::new()));
+        {
+            let mut g = self.inner.lock().unwrap();
+            g.update_info = info.clone();
+            g.state.update_available = info.clone();
+        }
+        json!({
+            "current": crate::updater::CURRENT_VERSION,
+            "latest": latest,
+            "update_available": info
+        })
+        .to_string()
     }
 
     async fn launch_app(&self, cmd_json: String) -> bool {
@@ -615,6 +640,7 @@ pub async fn run_daemon() -> Result<()> {
             recent_launches: HashMap::new(),
             pending_routes: Vec::new(),
             scratchpad_pid: 0,
+            update_info: None,
         })),
     };
 
@@ -622,10 +648,39 @@ pub async fn run_daemon() -> Result<()> {
     conn.request_name(SERVICE_NAME).await?;
 
     println!(
-        "[monadspace] Rust D-Bus daemon v1.2.0 ready: {SERVICE_NAME} {OBJECT_PATH} (backend={backend_name}, lang={})",
+        "[monadspace] Rust D-Bus daemon v{} ready: {SERVICE_NAME} {OBJECT_PATH} (backend={backend_name}, lang={})",
+        env!("CARGO_PKG_VERSION"),
         lang.code()
     );
     println!("[monadspace] Config: {}", config_path().display());
+
+    // Automatic background update check (24h cached, non-blocking, respects auto_check_updates)
+    let upd_inner = manager.inner.clone();
+    tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_secs(6)).await;
+        let enabled = upd_inner.lock().unwrap().cfg.auto_check_updates;
+        if !enabled {
+            return;
+        }
+        let (info, latest) = tokio::task::spawn_blocking(|| check_for_update(false))
+            .await
+            .unwrap_or((None, String::new()));
+        if let Some(ref u) = info {
+            println!(
+                "[monadspace] Update available: v{} -> v{} ({})",
+                u.current_version, u.latest_version, u.release_url
+            );
+            let mut g = upd_inner.lock().unwrap();
+            g.update_info = Some(u.clone());
+            g.state.update_available = Some(u.clone());
+        } else if !latest.is_empty() {
+            println!(
+                "[monadspace] Up to date (v{}, latest on GitHub: v{})",
+                crate::updater::CURRENT_VERSION,
+                latest
+            );
+        }
+    });
 
     // Listen to KDE ActivityManager CurrentActivityChanged signals for Activity auto-launch
     let act_conn = conn.clone();

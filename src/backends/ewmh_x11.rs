@@ -492,7 +492,7 @@ impl EwmhX11Backend {
         }
 
         StateSnapshot {
-            version: "1.2.0".into(),
+            version: env!("CARGO_PKG_VERSION").into(),
             lang: self.lang.code().into(),
             desktop_backend: "ewmh_x11".into(),
             workspace_model: if self.is_global() { "xmonad_global".into() } else { "per_screen".into() },
@@ -508,6 +508,7 @@ impl EwmhX11Backend {
             screens: screen_states,
             windows: win_states,
             focused_screen: 0,
+            update_available: None,
         }
     }
 }
