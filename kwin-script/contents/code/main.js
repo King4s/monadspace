@@ -13,24 +13,24 @@
 (function () {
     "use strict";
 
-    var DAEMON_SVC = "dk.kde.XmonadWorkspaces";
+    var DAEMON_SVC = "io.monadspace.Daemon";
     var DAEMON_PATH = "/Manager";
-    var DAEMON_IFACE = "dk.kde.XmonadWorkspaces.Manager";
+    var DAEMON_IFACE = "io.monadspace.Manager";
 
     var cfg = {
         num_workspaces: 4,
         workspace_model: "xmonad_global",
         backend: "auto",
-        bar_mode: "full",
+        bar_mode: "hidden",
         virtual_split_screens: "auto",
         auto_tile: true,
         hide_from_taskbar: true,
         show_osd: true,
-        panel_top_margin: 52,
+        panel_top_margin: 6,
         panel_bottom_margin: 48,
         scratchpad: {
-            cmd: ["konsole", "--separate", "--desktopfile", "xmonadscratchpad"],
-            match: "xmonadscratchpad",
+            cmd: ["konsole", "--separate", "-p", "LocalTabTitleFormat=MonadSpaceScratchpad"],
+            match: "monadspacescratchpad",
             width_pct: 0.62,
             height_pct: 0.58
         },
@@ -188,7 +188,7 @@
     function isQuickSwitcherWindow(win) {
         if (!win) return false;
         var cap = String(win.caption || "").toLowerCase();
-        return cap === "kde xmonad hurtig-skifter";
+        return cap.indexOf("monadspace") !== -1 && (cap.indexOf("quick-switcher") !== -1 || cap.indexOf("hurtig-skifter") !== -1 || cap.indexOf("schnellwechsel") !== -1);
     }
 
     function isScratchpadWindow(win) {
@@ -1227,29 +1227,29 @@
     for (var n = 1; n <= 9; n++) {
         (function (wsNum) {
             registerShortcut(
-                "XmonadSwitchWS" + wsNum,
-                "Xmonad Workspaces: Switch active monitor to workspace " + wsNum,
+                "MonadSpaceSwitchWS" + wsNum,
+                "MonadSpace: Switch active monitor to workspace " + wsNum,
                 wsNum <= 4 ? ("Meta+Alt+" + wsNum) : "",
                 function () { switchScreenTo(activeScreenIdx(), wsNum, true); }
             );
             registerShortcut(
-                "XmonadMoveWS" + wsNum,
-                "Xmonad Workspaces: Move active window to workspace " + wsNum,
+                "MonadSpaceMoveWS" + wsNum,
+                "MonadSpace: Move active window to workspace " + wsNum,
                 wsNum <= 4 ? ("Meta+Alt+Shift+" + wsNum) : "",
                 function () { moveActiveWindowTo(wsNum); }
             );
         })(n);
     }
 
-    registerShortcut("XmonadSwapScreens", "Xmonad Workspaces: Swap workspaces between monitors", "Meta+Alt+S", swapScreens);
-    registerShortcut("XmonadFocusNextScreen", "Xmonad Workspaces: Focus next monitor", "Meta+Alt+Tab", focusNextScreen);
-    registerShortcut("XmonadCycleLayout", "Xmonad Workspaces: Cycle layout (Tall / Monocle / Floating)", "Meta+Alt+Space", function () { cycleLayoutOnScreen(activeScreenIdx()); });
-    registerShortcut("XmonadToggleScratchpad", "Xmonad Workspaces: Toggle floating Scratchpad", "Meta+Alt+T", toggleScratchpad);
-    registerShortcut("XmonadQuickSwitcher", "Xmonad Workspaces: Open Quick-Switcher (Jump to window/WS)", "Meta+Alt+G", function () {
+    registerShortcut("MonadSpaceSwapScreens", "MonadSpace: Swap workspaces between monitors", "Meta+Alt+S", swapScreens);
+    registerShortcut("MonadSpaceFocusNextScreen", "MonadSpace: Focus next monitor", "Meta+Alt+Tab", focusNextScreen);
+    registerShortcut("MonadSpaceCycleLayout", "MonadSpace: Cycle layout (Tall / Monocle / Floating)", "Meta+Alt+Space", function () { cycleLayoutOnScreen(activeScreenIdx()); });
+    registerShortcut("MonadSpaceToggleScratchpad", "MonadSpace: Toggle floating Scratchpad", "Meta+Alt+T", toggleScratchpad);
+    registerShortcut("MonadSpaceQuickSwitcher", "MonadSpace: Open Quick-Switcher (Jump to window/WS)", "Meta+Alt+G", function () {
         try { callDBus(DAEMON_SVC, DAEMON_PATH, DAEMON_IFACE, "OpenQuickSwitcher"); } catch (e) {}
     });
-    registerShortcut("XmonadRestoreAll", "Xmonad Workspaces: Restore all hidden windows", "Meta+Alt+R", restoreAllWindows);
-    registerShortcut("XmonadProcessCommand", "Xmonad Workspaces: Process D-Bus daemon command", "", processDaemonCommand);
+    registerShortcut("MonadSpaceRestoreAll", "MonadSpace: Restore all hidden windows", "Meta+Alt+R", restoreAllWindows);
+    registerShortcut("MonadSpaceProcessCommand", "MonadSpace: Process D-Bus daemon command", "", processDaemonCommand);
 
     // --- Window lifecycle listeners ---
     var addedSig = isPlasma6 ? workspace.windowAdded : workspace.clientAdded;

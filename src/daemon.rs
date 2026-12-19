@@ -23,9 +23,9 @@ use crate::config::{
 use crate::i18n::{strings_map, Lang};
 use crate::state::StateSnapshot;
 
-pub const SERVICE_NAME: &str = "dk.kde.XmonadWorkspaces";
+pub const SERVICE_NAME: &str = "io.monadspace.Daemon";
 pub const OBJECT_PATH: &str = "/Manager";
-pub const INTERFACE_NAME: &str = "dk.kde.XmonadWorkspaces.Manager";
+pub const INTERFACE_NAME: &str = "io.monadspace.Manager";
 
 #[derive(Debug, Clone)]
 struct PendingRoute {
@@ -111,7 +111,7 @@ impl XmonadManager {
         else {
             return false;
         };
-        proxy.call::<_, _, ()>("invokeShortcut", &("XmonadProcessCommand",)).await.is_ok()
+        proxy.call::<_, _, ()>("invokeShortcut", &("MonadSpaceProcessCommand",)).await.is_ok()
     }
 
     fn write_state_cache(json_str: &str) {
@@ -165,7 +165,7 @@ impl XmonadManager {
     }
 }
 
-#[interface(name = "dk.kde.XmonadWorkspaces.Manager")]
+#[interface(name = "io.monadspace.Manager")]
 impl XmonadManager {
     #[zbus(signal)]
     async fn state_changed(emitter: &SignalEmitter<'_>, state_json: &str) -> zbus::Result<()>;
@@ -557,7 +557,7 @@ impl XmonadManager {
 }
 
 async fn detect_desktop_backend(conn: &Connection, requested: &str) -> String {
-    let env_req = env::var("KDE_XMONAD_DESKTOP_BACKEND").unwrap_or_default();
+    let env_req = env::var("MONADSPACE_DESKTOP_BACKEND").unwrap_or_default();
     let req = if !env_req.trim().is_empty() {
         env_req.trim().to_lowercase()
     } else {
@@ -621,10 +621,10 @@ pub async fn run_daemon() -> Result<()> {
     conn.request_name(SERVICE_NAME).await?;
 
     println!(
-        "[kde-xmonad] Rust D-Bus daemon v1.0.0 ready: {SERVICE_NAME} {OBJECT_PATH} (backend={backend_name}, lang={})",
+        "[monadspace] Rust D-Bus daemon v1.0.0 ready: {SERVICE_NAME} {OBJECT_PATH} (backend={backend_name}, lang={})",
         lang.code()
     );
-    println!("[kde-xmonad] Config: {}", config_path().display());
+    println!("[monadspace] Config: {}", config_path().display());
 
     // Initial sync with KWin or alt backend after 400ms
     let init_mgr = manager.clone();

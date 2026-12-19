@@ -16,9 +16,9 @@ use crate::i18n::Lang;
 
 #[derive(Parser)]
 #[command(
-    name = "kde-xmonad",
+    name = "monadspace",
     version = "1.0.0",
-    about = "Xmonad-style per-monitor workspaces for KDE Plasma & X11/Tiling desktops (Rust)"
+    about = "Cross-OS xmonad-style per-monitor workspaces, greedyView, auto-launch & scratchpad (Rust)"
 )]
 struct Cli {
     #[command(subcommand)]

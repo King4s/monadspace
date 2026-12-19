@@ -13,8 +13,8 @@
   "panel_bottom_margin": 48,
   "key_prefix": "Meta+Alt",
   "scratchpad": {
-    "cmd": ["konsole", "--separate", "-p", "LocalTabTitleFormat=XmonadScratchpad"],
-    "match": "xmonadscratchpad",
+    "cmd": ["konsole", "--separate", "-p", "LocalTabTitleFormat=MonadSpaceScratchpad"],
+    "match": "monadspacescratchpad",
     "width_pct": 0.62,
     "height_pct": 0.58
   },

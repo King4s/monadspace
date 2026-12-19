@@ -12,8 +12,7 @@ use crate::i18n::{tr, Lang};
 use crate::state::{ScreenState, StateSnapshot, WindowState};
 
 const EXCLUDED: &[&str] = &[
-    "kde-xmonad",
-    "kde-xmonad-panel",
+    "monadspace",
     "plasmashell",
     "xfce4-panel",
     "xfdesktop",

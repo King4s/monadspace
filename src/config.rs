@@ -148,10 +148,10 @@ fn default_scratchpad_cmd() -> Vec<String> {
         "konsole".into(),
         "--separate".into(),
         "-p".into(),
-        "LocalTabTitleFormat=XmonadScratchpad".into(),
+        "LocalTabTitleFormat=MonadSpaceScratchpad".into(),
     ]
 }
-fn default_scratchpad_match() -> String { "xmonadscratchpad".to_string() }
+fn default_scratchpad_match() -> String { "monadspacescratchpad".to_string() }
 fn default_w_pct() -> f64 { 0.62 }
 fn default_h_pct() -> f64 { 0.58 }
 
@@ -235,20 +235,20 @@ impl Default for Config {
 }
 
 pub fn config_path() -> PathBuf {
-    if let Ok(p) = env::var("KDE_XMONAD_CONFIG") {
+    if let Ok(p) = env::var("MONADSPACE_CONFIG") {
         if !p.trim().is_empty() {
             return PathBuf::from(p);
         }
     }
     let base = dirs::config_dir().unwrap_or_else(|| PathBuf::from(".config"));
-    base.join("kde-xmonad-workspaces").join("config.json")
+    base.join("monadspace").join("config.json")
 }
 
 pub fn state_cache_path() -> PathBuf {
     let base = env::var("XDG_RUNTIME_DIR")
         .map(PathBuf::from)
         .unwrap_or_else(|_| PathBuf::from("/tmp"));
-    base.join("kde-xmonad-state.json")
+    base.join("monadspace-state.json")
 }
 
 pub fn load_config() -> Config {

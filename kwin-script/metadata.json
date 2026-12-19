@@ -1,12 +1,12 @@
 {
   "KPlugin": {
-    "Id": "kde-xmonad-workspaces",
-    "Name": "Xmonad-style Per-Screen Workspaces",
-    "Description": "Xmonad greedyView, per-screen workspaces, scratchpad, Tall/Monocle/Floating layouts, taskbar/Alt+Tab isolation, collapsible mini-bar support, and live D-Bus RPC.",
+    "Id": "monadspace",
+    "Name": "MonadSpace",
+    "Description": "Cross-OS xmonad-style per-monitor workspaces, greedyView, scratchpad, layouts & auto-launch (KWin backend).",
     "Icon": "preferences-desktop-virtual",
     "Authors": [
       {
-        "Name": "kde-xmonad-workspaces"
+        "Name": "Marcin Brodzikowski (King4s)"
       }
     ],
     "Version": "1.0.0",

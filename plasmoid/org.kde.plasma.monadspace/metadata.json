@@ -1,0 +1,24 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Marcin Brodzikowski (King4s)"
+            }
+        ],
+        "Category": "Windows and Tasks",
+        "Description": "Compact single-icon MonadSpace widget that expands upwards into a per-monitor workspace, layout & scratchpad popup",
+        "Description[da]": "Kompakt MonadSpace-ikon der udvider opad til en workspace-, layout- og scratchpad-menu pr. skærm",
+        "Description[de]": "Kompaktes MonadSpace-Symbol mit nach oben öffnendem Arbeitsflächen-Menü pro Bildschirm",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-virtual",
+        "Id": "org.kde.plasma.monadspace",
+        "License": "MIT",
+        "Name": "MonadSpace",
+        "Version": "1.0.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": [
+        "org.kde.plasma.windowmanagement"
+    ]
+}

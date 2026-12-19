@@ -3,20 +3,20 @@ set -euo pipefail
 
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}"
 BIN_DIR="$HOME/.local/bin"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kde-xmonad-workspaces"
-PLUGIN_ID="kde-xmonad-workspaces"
-PLASMOID_ID="org.kde.plasma.xmonadworkspaces"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/monadspace"
+PLUGIN_ID="monadspace"
+PLASMOID_ID="org.kde.plasma.monadspace"
 
 QDBUS="$(command -v qdbus6 || command -v qdbus || true)"
 KWRITECONFIG="$(command -v kwriteconfig6 || command -v kwriteconfig5 || true)"
 
-echo "=== Uninstalling KDE Xmonad Workspaces ==="
+echo "=== Uninstalling MonadSpace ==="
 
-if [[ -x "$BIN_DIR/kde-xmonad" ]]; then
-  "$BIN_DIR/kde-xmonad" restore 2>/dev/null || true
+if [[ -x "$BIN_DIR/monadspace" ]]; then
+  "$BIN_DIR/monadspace" restore 2>/dev/null || true
   sleep 0.4
-elif command -v kde-xmonad >/dev/null 2>&1; then
-  kde-xmonad restore 2>/dev/null || true
+elif command -v monadspace >/dev/null 2>&1; then
+  monadspace restore 2>/dev/null || true
   sleep 0.4
 fi
 
@@ -40,14 +40,13 @@ if [[ -n "$KWRITECONFIG" ]]; then
   "$KWRITECONFIG" --file kwinrc --group Plugins --key "${PLUGIN_ID}Enabled" false
 fi
 
-for pid in $(pgrep -f "kde-xmonad daemon" || true); do
+for pid in $(pgrep -f "monadspace daemon" || true); do
   [[ "$pid" != "$$" ]] && kill "$pid" 2>/dev/null || true
 done
 
 rm -rf "$DATA_DIR/kwin/scripts/$PLUGIN_ID" "$DATA_DIR/plasma/plasmoids/$PLASMOID_ID"
-rm -f "$DATA_DIR/applications/kde-xmonad-config.desktop" "$DATA_DIR/applications/kde-xmonad-panel.desktop"
-rm -f "$HOME/.config/autostart/kde-xmonad-daemon.desktop"
-rm -f "$BIN_DIR/kde-xmonad" "$BIN_DIR/kde-xmonad-ctl" "$BIN_DIR/kde-xmonad-daemon" "$BIN_DIR/kde-xmonad-panel"
+rm -f "$DATA_DIR/applications/monadspace-config.desktop" "$HOME/.config/autostart/monadspace-daemon.desktop"
+rm -f "$BIN_DIR/monadspace"
 
 if [[ "${1:-}" == "--purge" ]]; then
   rm -rf "$CONFIG_DIR"

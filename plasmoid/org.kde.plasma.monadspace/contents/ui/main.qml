@@ -25,7 +25,7 @@ PlasmoidItem {
 
     // OS-language strings loaded dynamically from `kde-xmonad i18n`
     property var trMap: ({
-        app_title: "Xmonad Workspaces",
+        app_title: "MonadSpace",
         screen: "Screen",
         windows: "Windows",
         swap_screens: "Swap",
@@ -42,7 +42,7 @@ PlasmoidItem {
     }
 
     function cliExec(args) {
-        return "sh -c 'BIN=$(command -v kde-xmonad 2>/dev/null || echo \"$HOME/.local/bin/kde-xmonad\"); exec \"$BIN\" " + args + "'";
+        return "sh -c 'BIN=$(command -v monadspace 2>/dev/null || echo \"$HOME/.local/bin/monadspace\"); exec \"$BIN\" " + args + "'";
     }
 
     // Load OS-localized strings once at startup

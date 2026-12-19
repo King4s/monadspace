@@ -1380,23 +1380,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "kde-xmonad-workspaces"
-version = "1.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "dirs",
- "eframe",
- "egui",
- "futures-util",
- "serde",
- "serde_json",
- "shell-words",
- "tokio",
- "zbus",
-]
-
-[[package]]
 name = "khronos-egl"
 version = "6.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1557,6 +1540,23 @@ dependencies = [
  "libc",
  "wasi",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "monadspace"
+version = "1.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "dirs",
+ "eframe",
+ "egui",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "shell-words",
+ "tokio",
+ "zbus",
 ]
 
 [[package]]

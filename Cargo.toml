@@ -1,13 +1,13 @@
 [package]
-name = "kde-xmonad-workspaces"
+name = "monadspace"
 version = "1.0.0"
 edition = "2021"
 license = "MIT"
-description = "Xmonad-style per-monitor workspaces, greedyView, scratchpad, layouts, auto-launch, and compact upward-expanding Plasma 6 Plasmoid written in Rust."
-repository = "https://github.com/King4s/kde-xmonad-workspaces"
+description = "Cross-OS xmonad-style per-monitor workspaces, greedyView, scratchpad, layouts, auto-launch, and compact upward-expanding panel widget in Rust."
+repository = "https://github.com/King4s/monadspace"
 
 [[bin]]
-name = "kde-xmonad"
+name = "monadspace"
 path = "src/main.rs"
 
 [dependencies]

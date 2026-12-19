@@ -26,7 +26,7 @@ impl Lang {
             let t = s.trim();
             !t.is_empty() && !t.eq_ignore_ascii_case("c") && !t.eq_ignore_ascii_case("posix") && !t.to_lowercase().starts_with("c.")
         };
-        let raw = env::var("KDE_XMONAD_LANG")
+        let raw = env::var("MONADSPACE_LANG")
             .ok()
             .filter(is_real_locale)
             .or_else(|| env::var("LC_ALL").ok().filter(is_real_locale))
@@ -83,9 +83,9 @@ impl Lang {
 pub fn tr(lang: Lang, key: &str) -> &'static str {
     match (lang, key) {
         // --- Danish ---
-        (Lang::Da, "app_title") => "KDE Xmonad Workspaces",
-        (Lang::Da, "settings_title") => "KDE Xmonad Workspaces — Opsætning",
-        (Lang::Da, "jump_title") => "KDE Xmonad Hurtig-skifter",
+        (Lang::Da, "app_title") => "MonadSpace",
+        (Lang::Da, "settings_title") => "MonadSpace — Opsætning",
+        (Lang::Da, "jump_title") => "MonadSpace Hurtig-skifter",
         (Lang::Da, "screen") => "Skærm",
         (Lang::Da, "left") => "Venstre",
         (Lang::Da, "right") => "Højre",
@@ -138,9 +138,9 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Da, "osd_focus") => "Fokus",
 
         // --- German ---
-        (Lang::De, "app_title") => "KDE Xmonad Arbeitsflächen",
-        (Lang::De, "settings_title") => "KDE Xmonad — Einstellungen",
-        (Lang::De, "jump_title") => "KDE Xmonad Schnellwechsel",
+        (Lang::De, "app_title") => "MonadSpace",
+        (Lang::De, "settings_title") => "MonadSpace — Einstellungen",
+        (Lang::De, "jump_title") => "MonadSpace Schnellwechsel",
         (Lang::De, "screen") => "Bildschirm",
         (Lang::De, "left") => "Links",
         (Lang::De, "right") => "Rechts",
@@ -302,9 +302,9 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Pl, "osd_restored") => "Przywrócono wszystkie okna",
 
         // --- English (default / universal fallback) ---
-        (_, "app_title") => "KDE Xmonad Workspaces",
-        (_, "settings_title") => "KDE Xmonad Workspaces — Settings",
-        (_, "jump_title") => "KDE Xmonad Quick-Switcher",
+        (_, "app_title") => "MonadSpace",
+        (_, "settings_title") => "MonadSpace — Settings",
+        (_, "jump_title") => "MonadSpace Quick-Switcher",
         (_, "screen") => "Screen",
         (_, "left") => "Left",
         (_, "right") => "Right",

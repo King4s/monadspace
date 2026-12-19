@@ -1,14 +1,26 @@
-# KDE Xmonad Workspaces (Rust)
+# MonadSpace
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Rust](https://img.shields.io/badge/Built%20with-Rust-orange.svg)](https://www.rust-lang.org/)
-[![KDE Plasma 5 & 6](https://img.shields.io/badge/KDE%20Plasma-5%20%26%206-1d99f3.svg)](https://kde.org/plasma-desktop/)
+[![Platform: Linux](https://img.shields.io/badge/Linux-KDE%20%7C%20X11%20%7C%20Wayland-1d99f3.svg)](#supported-platforms--backends)
 
-**Xmonad-style per-monitor workspaces, `greedyView`, automatic app launching, auto-move window rules, floating scratchpad, per-workspace layouts, and a compact single-icon Plasma 6 widget — without leaving KDE Plasma.**
+**Cross-OS xmonad-style per-monitor workspaces, `greedyView`, automatic app launching, auto-move window rules, floating scratchpad, and per-workspace layouts — without replacing your desktop environment.**
 
-Built in **Rust** (`kde-xmonad`, single native binary, zero Python/Qt runtime dependencies) with a thin KWin 5/6 script and a compact single-icon **KDE Plasma 6 Plasmoid** that takes only one icon slot in your panel/system tray and **expands upwards** on click.
+Built in **Rust** (`monadspace`, single native binary, zero Python/Qt runtime dependencies) with a pluggable backend architecture designed to expand across operating systems — starting with **Linux** (KDE Plasma 5 & 6, X11/EWMH desktops, Hyprland/Sway/i3) and planned **Windows** and **macOS** backends.
 
-> *Dansk kort intro:* Savner du xmonads uafhængige workspaces pr. skærm, automatisk opstart af programmer på bestemte workspaces og automatisk placering af vinduer i KDE (Kubuntu) — uden at droppe Plasma? Dette projekt giver dig det hele som en hurtig Rust-binær + lille KDE-panelikon der åbner opad + færdig `.deb`-pakke til Kubuntu.
+> *Dansk kort intro:* Savner du xmonads uafhængige workspaces pr. skærm, automatisk opstart af programmer på bestemte workspaces og automatisk placering af vinduer — uden at skifte desktop environment? **MonadSpace** samler det hele i én hurtig Rust-binær med et lille panelikon der udvider opad, automatisk OS-sprog og en færdig `.deb`-pakke.
+
+---
+
+## Supported Platforms & Backends
+
+| Platform / Desktop | Backend | Status |
+|---|---|---|
+| **KDE Plasma 5 & 6** (Kubuntu, Wayland & X11, Plasma 6.7+ native auto-detect) | `kwin` + compact Plasma 6 Plasmoid | Ready & live-tested |
+| **XFCE, Cinnamon, MATE, LXQt, Budgie, GNOME X11** | `ewmh_x11` (`xrandr` + `xdotool` + `xprop`) | Ready & live-tested |
+| **Hyprland, Sway, i3** | `tiling_ipc` (`hyprctl` / `swaymsg` / `i3-msg`) | Ready |
+| **Windows 11** (Win32 + Virtual Desktops) | `win32` | Planned |
+| **macOS** (Accessibility API / Spaces) | `macos` | Planned |
 
 ---
 
@@ -17,30 +29,26 @@ Built in **Rust** (`kde-xmonad`, single native binary, zero Python/Qt runtime de
 * **Independent Workspaces per Monitor (`xmonad_global` / `per_screen`):**
   * **`xmonad_global` (default — true xmonad `greedyView`):** Workspaces `1–9` form a shared pool. Calling a workspace that is already visible on Monitor 2 onto Monitor 1 automatically swaps the two monitors.
   * **`per_screen`:** Independent workspace stacks per monitor.
-  * **Virtual Split-Screen (`"auto"` / `2` / `0`):** Uses physical monitors when ≥ 2 screens are connected, or splits a wide single monitor (ultrawide / laptop demo) into *Left* and *Right* independent virtual screens.
+  * **Virtual Split-Screen (`"auto"` / `2` / `0`):** Uses physical monitors when ≥ 2 screens are connected, or splits a wide single monitor (ultrawide / laptop) into *Left* and *Right* independent virtual screens.
 * **Compact Single-Icon Panel Widget (Expands Upwards):**
   * Occupies only **one standard icon slot** in your KDE panel / tray area with a tiny active-workspace badge (e.g. `2·4`).
   * Left-click expands **upwards** into a popup with per-monitor workspace pickers, Swap, Layout, Scratchpad, 1-click Recipe Snapshot, Quick-Switcher, Settings, and a clickable live window list.
   * Middle-click swaps monitors immediately.
 * **Auto-Launch + Pending Launch Routing:**
-  * Entering a workspace automatically launches configured apps **idempotently** (checks KWin's live window list + `pgrep -x`, never spawns duplicates).
+  * Entering a workspace automatically launches configured apps **idempotently** (checks live window list + `pgrep -x`, never spawns duplicates).
   * **Pending Launch Routing:** Slow-starting apps (Firefox, Chromium, etc.) are routed back to the workspace that spawned them — even if you switch away while they load.
-  * Also supports optional `on_leave` hooks and KDE Activity auto-launch.
+  * Supports optional `on_leave` hooks and KDE Activity auto-launch.
 * **Auto-Move Window Rules + 1-Click Workspace Recipes:**
   * Matching windows automatically open on their assigned `(screen, workspace)`.
-  * Click **Save Recipe** (`kde-xmonad snapshot`) to capture all currently visible apps on your workspace into `rules` + `on_enter` automatically.
+  * Click **Save Recipe** (`monadspace snapshot`) to capture all currently visible apps on your workspace into `rules` + `on_enter` automatically.
 * **Taskbar & Alt+Tab Isolation + Manual Minimize Preservation:**
   * Inactive workspace windows are hidden with `skipTaskbar` and `skipSwitcher`, while windows you minimize manually stay minimized when switching back.
 * **Per-Workspace Layouts & Floating Scratchpad:**
   * Cycle **Tall** (master-stack), **Monocle** (full work area), and **Floating** per workspace (`Meta+Alt+Space`).
-  * Toggle a centered floating **Scratchpad** (`Meta+Alt+T`) across all workspaces (tracked by OS PID + window title so it works even for apps like Konsole on Wayland).
+  * Toggle a centered floating **Scratchpad** (`Meta+Alt+T`) across all workspaces (tracked by OS PID + window title).
 * **Automatic OS Language Support (i18n):**
-  * Automatically follows your OS locale (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`, or override via `KDE_XMONAD_LANG`) across the Rust CLI/TUI, native Rust `egui` Configurator & Quick-Switcher, KWin OSD, and Plasma 6 Plasmoid.
+  * Reads your OS locale (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`, or override via `MONADSPACE_LANG`) across the Rust CLI/TUI, native Rust `egui` Configurator & Quick-Switcher, KWin OSD, and Plasma 6 Plasmoid.
   * Built-in translations: **English (`en`), Danish (`da`), German (`de`), Swedish (`sv`), Norwegian (`nb`/`nn`), French (`fr`), Spanish (`es`), Dutch (`nl`), Polish (`pl`)**.
-* **Multi-Desktop Support:**
-  * **KDE Plasma 5 & 6** (Wayland & X11, plus auto-detection of Plasma 6.7+ native per-output virtual desktops).
-  * **Generic X11 / EWMH desktops** (XFCE, Cinnamon, MATE, LXQt, Budgie, GNOME X11) via pure-Rust `xrandr` + `xdotool` + `xprop` backend.
-  * **Hyprland / Sway / i3** via native JSON IPC adapter.
 
 ---
 
@@ -48,48 +56,48 @@ Built in **Rust** (`kde-xmonad`, single native binary, zero Python/Qt runtime de
 
 ### Option 1: Install `.deb` Package (Kubuntu / Ubuntu / Debian — Recommended)
 
-Download the latest `.deb` from **[GitHub Releases](../../releases)** and install:
+Download `monadspace_1.0.0_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
 
 ```bash
-sudo apt install ./kde-xmonad-workspaces_1.0.0_amd64.deb
+sudo apt install ./monadspace_1.0.0_amd64.deb
 ```
 
-Then activate in your KDE session (no logout required):
+Activate immediately in KDE Plasma (no logout required):
 
 ```bash
-kwriteconfig6 --file kwinrc --group Plugins --key kde-xmonad-workspacesEnabled true
-kde-xmonad daemon &
-qdbus6 org.kde.KWin /Scripting loadScript /usr/share/kwin/scripts/kde-xmonad-workspaces/contents/code/main.js kde-xmonad-workspaces
+kwriteconfig6 --file kwinrc --group Plugins --key monadspaceEnabled true
+monadspace daemon &
+qdbus6 org.kde.KWin /Scripting loadScript /usr/share/kwin/scripts/monadspace/contents/code/main.js monadspace
 qdbus6 org.kde.KWin /Scripting start
 ```
 
-Finally, right-click your KDE Panel → **Add Widgets…** → search for **Xmonad Workspaces** and drop the compact icon into your panel.
+Then right-click your KDE Panel → **Add Widgets…** → search for **MonadSpace** to place the compact icon in your panel.
 
 ### Option 2: Build & Install from Source (Rust + One-Command Script)
 
 Prerequisites: Rust toolchain (`cargo` / `rustc`).
 
 ```bash
-git clone https://github.com/King4s/kde-xmonad-workspaces.git
-cd kde-xmonad-workspaces
+git clone https://github.com/King4s/monadspace.git
+cd monadspace
 chmod +x install.sh uninstall.sh build-deb.sh
 ./install.sh
 ```
 
-`install.sh` compiles the stripped release binary `kde-xmonad`, installs it to `~/.local/bin/kde-xmonad`, installs the KWin script and compact upward-expanding Plasma 6 Plasmoid, starts the Rust D-Bus daemon, loads the KWin script live, and adds the icon directly to your KDE panel.
+`install.sh` compiles the stripped release binary `monadspace`, installs it to `~/.local/bin/monadspace`, installs the KWin script and compact upward-expanding Plasma 6 Plasmoid, starts the Rust daemon, loads the KWin script live, and adds the icon directly to your panel.
 
 ### Building the `.deb` Package Yourself
 
 ```bash
 ./build-deb.sh
-# Output: ./kde-xmonad-workspaces_1.0.0_amd64.deb
+# Output: ./monadspace_1.0.0_amd64.deb
 ```
 
 ---
 
 ## Keyboard Shortcuts
 
-All KWin shortcuts can be customized in **System Settings → Keyboard → Shortcuts → KWin**:
+Customize all KWin shortcuts in **System Settings → Keyboard → Shortcuts → KWin** (under `MonadSpace`):
 
 | Shortcut | Action |
 |---|---|
@@ -106,28 +114,28 @@ All KWin shortcuts can be customized in **System Settings → Keyboard → Short
 
 ## CLI, Interactive TUI & Native Rust GUI
 
-Everything lives inside the single `kde-xmonad` binary:
+Everything lives inside the single `monadspace` binary:
 
 ```bash
-kde-xmonad status                     # Show live monitors, workspaces, layouts & windows
-kde-xmonad tui                        # Interactive localized terminal menu
-kde-xmonad config                     # Open native Rust 4-tab Configurator GUI
-kde-xmonad jump                       # Open frameless fuzzy Quick-Switcher
-kde-xmonad switch 0 2                 # Switch Monitor 0 to Workspace 2
-kde-xmonad swap                       # Swap Monitor 0 and Monitor 1
-kde-xmonad layout                     # Cycle layout on active monitor
-kde-xmonad scratchpad                 # Toggle floating Scratchpad
-kde-xmonad snapshot 0                 # Save visible apps on Monitor 0's active WS as a recipe
-kde-xmonad profile "Multi-monitor"    # Apply a named screen profile
-kde-xmonad model per_screen           # Switch between 'xmonad_global' and 'per_screen'
-kde-xmonad restore                    # Unhide all windows & reset skipTaskbar/skipSwitcher
+monadspace status                     # Show live monitors, workspaces, layouts & windows
+monadspace tui                        # Interactive localized terminal menu
+monadspace config                     # Open native Rust 4-tab Configurator GUI
+monadspace jump                       # Open frameless fuzzy Quick-Switcher
+monadspace switch 0 2                 # Switch Monitor 0 to Workspace 2
+monadspace swap                       # Swap Monitor 0 and Monitor 1
+monadspace layout                     # Cycle layout on active monitor
+monadspace scratchpad                 # Toggle floating Scratchpad
+monadspace snapshot 0                 # Save visible apps on Monitor 0's active WS as a recipe
+monadspace profile "Multi-monitor"    # Apply a named screen profile
+monadspace model per_screen           # Switch between 'xmonad_global' and 'per_screen'
+monadspace restore                    # Unhide all windows & reset skipTaskbar/skipSwitcher
 ```
 
 ---
 
-## Configuration (`~/.config/kde-xmonad-workspaces/config.json`)
+## Configuration (`~/.config/monadspace/config.json`)
 
-You can configure everything interactively via `kde-xmonad config` (or click the **Settings** button inside the panel popup), or edit `config.json` directly:
+Configure interactively via `monadspace config` (or the **Settings** button in the panel popup), or edit `config.json` directly:
 
 ```json
 {
@@ -140,8 +148,8 @@ You can configure everything interactively via `kde-xmonad config` (or click the
   "show_osd": true,
   "pending_route_ttl": 15,
   "scratchpad": {
-    "cmd": ["konsole", "--separate", "-p", "LocalTabTitleFormat=XmonadScratchpad"],
-    "match": "xmonadscratchpad",
+    "cmd": ["konsole", "--separate", "-p", "LocalTabTitleFormat=MonadSpaceScratchpad"],
+    "match": "monadspacescratchpad",
     "width_pct": 0.62,
     "height_pct": 0.58
   },
@@ -162,10 +170,10 @@ You can configure everything interactively via `kde-xmonad config` (or click the
 
 ### Selecting a Non-KDE Desktop Backend
 
-By default `"desktop_backend": "auto"` detects **KWin → Hyprland/Sway/i3 → EWMH/X11**. You can force a backend via `config.json` or environment variable:
+`"desktop_backend": "auto"` detects **KWin → Hyprland/Sway/i3 → EWMH/X11**. Override via `config.json` or environment variable:
 
 ```bash
-KDE_XMONAD_DESKTOP_BACKEND=ewmh_x11 kde-xmonad daemon
+MONADSPACE_DESKTOP_BACKEND=ewmh_x11 monadspace daemon
 ```
 
 ---
@@ -174,26 +182,27 @@ KDE_XMONAD_DESKTOP_BACKEND=ewmh_x11 kde-xmonad daemon
 
 ```text
 ┌──────────────────────────────────────────────────────────┐
-│  KDE Plasma 6 Panel (Compact single icon → expands up)   │
+│  Panel Widget (Plasma 6 compact single icon → opens up)  │
 │  Native Rust GUI (`egui`: Configurator + Quick-Switcher) │
-│  Rust CLI / TUI (`kde-xmonad`)                           │
+│  Rust CLI / TUI (`monadspace`)                           │
 └─────────────────────────┬────────────────────────────────┘
-                          │ Session D-Bus (dk.kde.XmonadWorkspaces)
+                          │ IPC (Session D-Bus: io.monadspace.Daemon)
                           ▼
 ┌──────────────────────────────────────────────────────────┐
-│  Rust Daemon (`kde-xmonad daemon` via pure-Rust `zbus`)  │
+│  MonadSpace Rust Core (`monadspace daemon`)              │
 │  • OS Locale i18n (9 languages)                          │
 │  • Auto-launch + Pending Launch Routing                  │
 │  • PID-tracked Scratchpad & 1-click Snapshot Recipes     │
 │  • Pluggable Backends: KWin | EWMH/X11 | Hyprland/Sway/i3│
+│                        (+ planned Windows / macOS)       │
 └─────────────────────────┬────────────────────────────────┘
-                          │ Two-way D-Bus RPC + kglobalaccel
+                          │ Two-way Backend Adapter
                           ▼
 ┌──────────────────────────────────────────────────────────┐
-│  KWin 5/6 Script (`kwin-script/contents/code/main.js`)   │
+│  Active OS / Desktop Backend                             │
 │  • xmonad greedyView & per-screen workspaces             │
 │  • Taskbar/Alt+Tab isolation + userMinimized tracking    │
-│  • Tall / Monocle / Floating tiling + Plasma OSD         │
+│  • Tall / Monocle / Floating tiling + OSD                │
 └──────────────────────────────────────────────────────────┘
 ```
 
@@ -204,13 +213,9 @@ KDE_XMONAD_DESKTOP_BACKEND=ewmh_x11 kde-xmonad daemon
 Restores all hidden windows and taskbar/Alt+Tab flags before removing the KWin script, Plasmoid, autostart entry, and binary:
 
 ```bash
-./uninstall.sh          # Keeps ~/.config/kde-xmonad-workspaces/config.json
+./uninstall.sh          # Keeps ~/.config/monadspace/config.json
 ./uninstall.sh --purge  # Also deletes your config directory
 ```
-
-## Note on KDE Plasma 6.7+ (Wayland)
-
-KDE Plasma 6.7 introduced native per-output virtual desktops on Wayland (*"Switch desktops independently for each screen"*). `kde-xmonad-workspaces` automatically detects native Plasma 6.7+ support and still adds `greedyView` swapping, auto-launch with pending launch routing, scratchpad, layouts, 1-click workspace recipes, and the compact upward-expanding widget on top — while also working on Plasma 5.27–6.6 (including Kubuntu LTS) and X11 desktops.
 
 ## License
 
