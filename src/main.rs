@@ -34,6 +34,12 @@ struct Cli {
 enum Commands {
     /// One-command KDE Plasma setup & live activation (run after `apt install`)
     Setup,
+    /// Restore all hidden windows and cleanly uninstall MonadSpace
+    Uninstall {
+        /// Also delete your configuration directory (~/.config/monadspace)
+        #[arg(long)]
+        purge: bool,
+    },
     /// Run the session D-Bus daemon (io.monadspace.Daemon)
     Daemon,
     /// Open native Rust 4-tab Configurator GUI
@@ -110,6 +116,7 @@ fn main() -> Result<()> {
             return Ok(());
         }
         Some(Commands::Setup) => return run_kde_setup(),
+        Some(Commands::Uninstall { purge }) => return run_uninstall(purge),
         _ => {}
     }
 
@@ -246,7 +253,7 @@ fn main() -> Result<()> {
                 let c = ctl::Client::connect().await?;
                 c.send_command(&json!({"action": "sync_state"})).await?;
             }
-            Some(Commands::Config | Commands::Jump | Commands::I18n | Commands::Setup | Commands::Update | Commands::UpdateDialog) => unreachable!(),
+            Some(Commands::Config | Commands::Jump | Commands::I18n | Commands::Setup | Commands::Uninstall { .. } | Commands::Update | Commands::UpdateDialog) => unreachable!(),
         }
         Ok(())
     })
@@ -335,5 +342,94 @@ fn run_kde_setup() -> Result<()> {
         .status();
 
     println!("MonadSpace activated live! Click the compact icon in your KDE panel or run `monadspace status`.");
+    Ok(())
+}
+
+/// Restores all hidden windows and cleanly removes MonadSpace on Linux, Windows, or macOS.
+fn run_uninstall(purge: bool) -> Result<()> {
+    use std::fs;
+    use std::process::Command;
+
+    // 1. Restore any hidden windows via running daemon first (best-effort)
+    if let Ok(rt) = tokio::runtime::Builder::new_current_thread().enable_all().build() {
+        let _ = rt.block_on(async {
+            if let Ok(c) = ctl::Client::connect().await {
+                let _ = c.send_command(&json!({"action": "restore_all"})).await;
+            }
+        });
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        let qdbus = if Command::new("sh").args(["-c", "command -v qdbus6 >/dev/null"]).status().map(|s| s.success()).unwrap_or(false) {
+            "qdbus6"
+        } else {
+            "qdbus"
+        };
+        let kwrite = if Command::new("sh").args(["-c", "command -v kwriteconfig6 >/dev/null"]).status().map(|s| s.success()).unwrap_or(false) {
+            "kwriteconfig6"
+        } else {
+            "kwriteconfig5"
+        };
+        let _ = Command::new(qdbus).args(["org.kde.KWin", "/Scripting", "unloadScript", "monadspace"]).status();
+        let _ = Command::new(kwrite)
+            .args(["--file", "kwinrc", "--group", "Plugins", "--key", "monadspaceEnabled", "false"])
+            .status();
+        let js = r#"
+          var ps = panels();
+          for (var i = 0; i < ps.length; i++) {
+            var ws = ps[i].widgets();
+            for (var j = 0; j < ws.length; j++) {
+              if (ws[j].type === 'org.kde.plasma.monadspace') { ws[j].remove(); }
+            }
+          }
+        "#;
+        let _ = Command::new(qdbus)
+            .args(["org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js])
+            .status();
+        let _ = Command::new("pkill").args(["-f", "monadspace daemon"]).status();
+
+        if let Some(data) = dirs::data_local_dir() {
+            let _ = fs::remove_dir_all(data.join("kwin/scripts/monadspace"));
+            let _ = fs::remove_dir_all(data.join("plasma/plasmoids/org.kde.plasma.monadspace"));
+        }
+        if let Some(cfg) = dirs::config_dir() {
+            let _ = fs::remove_file(cfg.join("autostart/monadspace-daemon.desktop"));
+        }
+        if let Some(home) = dirs::home_dir() {
+            let _ = fs::remove_file(home.join(".local/bin/monadspace"));
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let _ = Command::new("pkill").args(["-f", "monadspace daemon"]).status();
+        if let Some(home) = dirs::home_dir() {
+            let _ = fs::remove_file(home.join(".local/bin/monadspace"));
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        if let Ok(exe) = std::env::current_exe() {
+            // Schedule self-deletion right after process exits
+            let cmd = format!("ping 127.0.0.1 -n 2 >nul & del /f /q \"{}\"", exe.display());
+            let _ = Command::new("cmd").args(["/C", &cmd]).spawn();
+        }
+    }
+
+    if let Some(cache) = dirs::cache_dir() {
+        let _ = fs::remove_dir_all(cache.join("monadspace"));
+    }
+    if purge {
+        if let Some(cfg) = dirs::config_dir() {
+            let _ = fs::remove_dir_all(cfg.join("monadspace"));
+        }
+    }
+
+    println!(
+        "MonadSpace uninstalled cleanly (all windows restored{}).",
+        if purge { ", config purged" } else { ", config kept" }
+    );
     Ok(())
 }

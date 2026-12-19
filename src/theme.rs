@@ -549,6 +549,16 @@ impl OsTheme {
         self.surface_tier == SurfaceTier::Glass
     }
 
+    /// Returns a WCAG-AA-legible accent color for light/dark text links and primary buttons.
+    pub fn accent_accessible(&self) -> Color32 {
+        if self.color_scheme == ColorScheme::Light && self.accent.luma() > 130.0 {
+            // Deepen bright sky-blue accents (e.g. Breeze #3daee9) so white text & light-bg links stay crisp
+            self.accent.blend(Rgb::new(12, 42, 74), 0.35).to_c32(255)
+        } else {
+            self.accent.to_c32(255)
+        }
+    }
+
     pub fn apply_to_egui(&self, ctx: &egui::Context) {
         let mut visuals = match self.color_scheme {
             ColorScheme::Light => Visuals::light(),

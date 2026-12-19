@@ -1,6 +1,7 @@
 # MonadSpace
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/King4s/monadspace/actions/workflows/ci.yml/badge.svg)](https://github.com/King4s/monadspace/actions/workflows/ci.yml)
 [![Rust](https://img.shields.io/badge/Built%20with-Rust-orange.svg)](https://www.rust-lang.org/)
 [![Platforms](https://img.shields.io/badge/OS-Linux%20%7C%20Windows%20%7C%20macOS-1d99f3.svg)](#supported-platforms--backends)
 
@@ -40,6 +41,10 @@ MonadSpace inspects **XDG Desktop Portal** (`color-scheme` & `accent-color`), **
 | Auto-Detected KDE Breeze Light (`Native`) | Full Compositor / Blur Desktop (`Dark / Glass`) |
 | :---: | :---: |
 | ![MonadSpace Breeze Light Native](docs/screenshots/configurator-light.png) | ![MonadSpace Dark Glass](docs/screenshots/configurator-dark-glass.png) |
+
+### Interactive Update Prompt (OS-Themed, Inline Changelog & 1-Click Self-Update)
+
+![MonadSpace Update Popup](docs/screenshots/update-dialog.png)
 
 ---
 
@@ -227,11 +232,11 @@ MONADSPACE_DESKTOP_BACKEND=ewmh_x11 monadspace daemon
 
 ## Uninstall
 
-Restores all hidden windows and taskbar/Alt+Tab flags before removing the KWin script, Plasmoid, autostart entry, and binary:
+Restores all hidden windows and taskbar/Alt+Tab flags before removing the KWin script, Plasmoid, autostart entry, and binary — works on Linux, Windows, and macOS even if installed via the 1-line `curl`/`irm` installer:
 
 ```bash
-./uninstall.sh          # Keeps ~/.config/monadspace/config.json
-./uninstall.sh --purge  # Also deletes your config directory
+monadspace uninstall          # Keeps your config directory
+monadspace uninstall --purge  # Also deletes your config directory
 ```
 
 ## License

@@ -1,6 +1,6 @@
 [package]
 name = "monadspace"
-version = "2026.1219.1700"
+version = "2026.1219.1815"
 edition = "2021"
 license = "MIT"
 description = "Cross-OS xmonad-style per-monitor workspaces, greedyView, scratchpad, layouts, auto-launch, and adaptive OS UI in Rust."
@@ -28,10 +28,13 @@ zbus = { version = "5", default-features = false, features = ["tokio"] }
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",
     "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+    "Win32_UI_Input_KeyboardAndMouse",
     "Win32_Graphics_Gdi",
     "Win32_System_Registry",
     "Win32_Graphics_Dwm",
     "Win32_System_Threading",
+    "Win32_System_LibraryLoader",
 ] }
 
 [profile.release]

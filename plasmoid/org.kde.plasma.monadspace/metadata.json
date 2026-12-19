@@ -15,7 +15,7 @@
         "Id": "org.kde.plasma.monadspace",
         "License": "MIT",
         "Name": "MonadSpace",
-        "Version": "2026.1219.1700"
+        "Version": "2026.1219.1815"
     },
     "X-Plasma-API-Minimum-Version": "6.0",
     "X-Plasma-Provides": [

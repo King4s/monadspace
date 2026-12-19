@@ -50,6 +50,16 @@ pub async fn run_daemon() -> Result<()> {
         update_info: None,
     }));
 
+    #[cfg(target_os = "windows")]
+    {
+        let tray_inner = inner.clone();
+        crate::backends::win32_tray::spawn_tray_and_hotkeys(move |cmd| {
+            if let Ok(mut g) = tray_inner.lock() {
+                g.backend.execute_command(&cmd);
+            }
+        });
+    }
+
     // Background 24h-cached update check (pops up interactive dialog if newer version exists)
     let upd_inner = inner.clone();
     tokio::spawn(async move {

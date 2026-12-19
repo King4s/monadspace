@@ -788,7 +788,7 @@
 
         var spWin = findScratchpadWindow();
         var payload = JSON.stringify({
-            version: "2026.1219.1700",
+            version: "2026.1219.1815",
             desktop_backend: "kwin",
             workspace_model: isGlobalModel() ? "xmonad_global" : "per_screen",
             backend_active: activeBackend(),

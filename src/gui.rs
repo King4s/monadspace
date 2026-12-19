@@ -700,12 +700,8 @@ impl eframe::App for UpdateDialogApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let l = self.lang;
         let fg = self.theme.fg.to_c32(255);
-        let accent = self.theme.accent.to_c32(255);
-        let on_accent = if self.theme.accent.luma() > 165.0 {
-            egui::Color32::from_rgb(20, 22, 26)
-        } else {
-            egui::Color32::WHITE
-        };
+        let accent = self.theme.accent_accessible();
+        let on_accent = egui::Color32::WHITE;
 
         // Poll background installer if running
         let mut next_state: Option<UpdateState> = None;

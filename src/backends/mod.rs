@@ -6,6 +6,8 @@ pub mod ewmh_x11;
 pub mod tiling_ipc;
 #[cfg(target_os = "windows")]
 pub mod win32;
+#[cfg(target_os = "windows")]
+pub mod win32_tray;
 #[cfg(target_os = "macos")]
 pub mod macos;
 
