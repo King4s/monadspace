@@ -788,7 +788,7 @@
 
         var spWin = findScratchpadWindow();
         var payload = JSON.stringify({
-            version: "1.0.0",
+            version: "1.2.0",
             desktop_backend: "kwin",
             workspace_model: isGlobalModel() ? "xmonad_global" : "per_screen",
             backend_active: activeBackend(),
@@ -1064,28 +1064,30 @@
     function swapScreens() {
         var screens = getLogicalScreens();
         if (screens.length < 2) {
-            showOSD("Kun 1 skærm fundet — intet at bytte");
+            showOSD("Only 1 screen detected — nothing to swap");
             return;
         }
-        var ws0 = getCurrentWs(0);
-        var ws1 = getCurrentWs(1);
+        var aIdx = activeScreenIdx();
+        var bIdx = (aIdx + 1) % screens.length;
+        var wsA = getCurrentWs(aIdx);
+        var wsB = getCurrentWs(bIdx);
         var list = getWindowList();
         for (var i = 0; i < list.length; i++) {
             var w = list[i];
             if (isExcludedWindow(w)) continue;
             var tag = windowTags[String(w.internalId)];
             if (!tag) continue;
-            if (tag.screenIdx === 0 && tag.ws === ws0) {
-                tag.screenIdx = 1;
-            } else if (tag.screenIdx === 1 && tag.ws === ws1) {
-                tag.screenIdx = 0;
+            if (tag.screenIdx === aIdx && tag.ws === wsA) {
+                tag.screenIdx = bIdx;
+            } else if (tag.screenIdx === bIdx && tag.ws === wsB) {
+                tag.screenIdx = aIdx;
             }
         }
-        activeWsByScreen[0] = ws1;
-        activeWsByScreen[1] = ws0;
-        refreshScreen(0, false);
-        refreshScreen(1, false);
-        showOSD("Byttede skærme: " + screens[0].label + " [" + ws1 + "] ⇄ " + screens[1].label + " [" + ws0 + "]");
+        activeWsByScreen[aIdx] = wsB;
+        activeWsByScreen[bIdx] = wsA;
+        refreshScreen(aIdx, false);
+        refreshScreen(bIdx, false);
+        showOSD(t("osd_swapped", "Swapped screens") + ": " + screens[aIdx].label + " [" + wsB + "] ⇄ " + screens[bIdx].label + " [" + wsA + "]");
         reportStateToDaemon();
     }
 
@@ -1144,8 +1146,21 @@
             return;
         }
         var screens = getLogicalScreens();
-        if (isGlobalModel() && screens.length >= 2 && getCurrentWs(0) === getCurrentWs(1)) {
-            activeWsByScreen[1] = (getCurrentWs(0) % maxWorkspaces()) + 1;
+        if (isGlobalModel() && screens.length >= 2) {
+            var used = {};
+            for (var u = 0; u < screens.length; u++) {
+                var cur = getCurrentWs(u);
+                if (used[cur]) {
+                    for (var cand = 1; cand <= maxWorkspaces(); cand++) {
+                        if (!used[cand]) {
+                            activeWsByScreen[u] = cand;
+                            cur = cand;
+                            break;
+                        }
+                    }
+                }
+                used[cur] = true;
+            }
         }
         positionAllPanelWindows();
         if (reapply) {

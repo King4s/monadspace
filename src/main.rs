@@ -18,7 +18,7 @@ use crate::i18n::Lang;
 #[derive(Parser)]
 #[command(
     name = "monadspace",
-    version = "1.1.0",
+    version = "1.2.0",
     about = "Cross-OS xmonad-style per-monitor workspaces, greedyView, auto-launch & scratchpad (Rust)"
 )]
 struct Cli {
@@ -28,7 +28,9 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Commands {
-    /// Run the session D-Bus daemon (dk.kde.XmonadWorkspaces)
+    /// One-command KDE Plasma setup & live activation (run after `apt install`)
+    Setup,
+    /// Run the session D-Bus daemon (io.monadspace.Daemon)
     Daemon,
     /// Open native Rust 4-tab Configurator GUI
     Config,
@@ -86,6 +88,7 @@ fn main() -> Result<()> {
             ctl::print_i18n_json();
             return Ok(());
         }
+        Some(Commands::Setup) => return run_kde_setup(),
         _ => {}
     }
 
@@ -179,8 +182,85 @@ fn main() -> Result<()> {
                 let c = ctl::Client::connect().await?;
                 c.send_command(&json!({"action": "sync_state"})).await?;
             }
-            Some(Commands::Config | Commands::Jump | Commands::I18n) => unreachable!(),
+            Some(Commands::Config | Commands::Jump | Commands::I18n | Commands::Setup) => unreachable!(),
         }
         Ok(())
     })
+}
+
+/// One-command KDE activation after installing the `.deb` package:
+/// enables KWin plugin, starts `monadspace daemon`, loads KWin script live,
+/// and adds the compact upward-expanding `org.kde.plasma.monadspace` icon to the panel.
+fn run_kde_setup() -> Result<()> {
+    use std::path::Path;
+    use std::process::{Command, Stdio};
+
+    let qdbus = if Command::new("sh").args(["-c", "command -v qdbus6 >/dev/null"]).status().map(|s| s.success()).unwrap_or(false) {
+        "qdbus6"
+    } else {
+        "qdbus"
+    };
+    let kwrite = if Command::new("sh").args(["-c", "command -v kwriteconfig6 >/dev/null"]).status().map(|s| s.success()).unwrap_or(false) {
+        "kwriteconfig6"
+    } else {
+        "kwriteconfig5"
+    };
+
+    let _ = Command::new(kwrite)
+        .args(["--file", "kwinrc", "--group", "Plugins", "--key", "monadspaceEnabled", "true"])
+        .status();
+
+    let script_candidates = [
+        dirs::data_local_dir().map(|d| d.join("kwin/scripts/monadspace/contents/code/main.js")),
+        Some(Path::new("/usr/share/kwin/scripts/monadspace/contents/code/main.js").to_path_buf()),
+    ];
+    let script_path = script_candidates
+        .into_iter()
+        .flatten()
+        .find(|p| p.exists())
+        .ok_or_else(|| anyhow::anyhow!("Could not find KWin script main.js"))?;
+
+    // Ensure daemon is running
+    let running = Command::new("pgrep")
+        .args(["-f", "monadspace daemon"])
+        .stdout(Stdio::null())
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false);
+    if !running {
+        if let Ok(exe) = std::env::current_exe() {
+            let _ = Command::new(exe)
+                .arg("daemon")
+                .stdin(Stdio::null())
+                .stdout(Stdio::null())
+                .stderr(Stdio::null())
+                .spawn();
+            std::thread::sleep(std::time::Duration::from_millis(800));
+        }
+    }
+
+    let _ = Command::new(qdbus).args(["org.kde.KWin", "/Scripting", "unloadScript", "monadspace"]).status();
+    let _ = Command::new(qdbus)
+        .args(["org.kde.KWin", "/Scripting", "loadScript", &script_path.to_string_lossy(), "monadspace"])
+        .status();
+    let _ = Command::new(qdbus).args(["org.kde.KWin", "/Scripting", "start"]).status();
+
+    let js = r#"
+      var ps = panels();
+      if (ps.length > 0) {
+        var p = ps[0];
+        var exists = false;
+        var ws = p.widgets();
+        for (var i = 0; i < ws.length; i++) {
+          if (ws[i].type === 'org.kde.plasma.monadspace') { exists = true; break; }
+        }
+        if (!exists) { p.addWidget('org.kde.plasma.monadspace'); print('ADDED'); }
+      }
+    "#;
+    let _ = Command::new(qdbus)
+        .args(["org.kde.plasmashell", "/PlasmaShell", "org.kde.PlasmaShell.evaluateScript", js])
+        .status();
+
+    println!("MonadSpace activated live! Click the compact icon in your KDE panel or run `monadspace status`.");
+    Ok(())
 }

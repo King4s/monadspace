@@ -89,7 +89,7 @@ pub struct StateSnapshot {
     pub focused_screen: i32,
 }
 
-fn default_version() -> String { "1.0.0".into() }
+fn default_version() -> String { "1.2.0".into() }
 fn default_lang() -> String { "en".into() }
 fn default_kwin() -> String { "kwin".into() }
 fn default_model() -> String { "xmonad_global".into() }

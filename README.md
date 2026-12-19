@@ -76,22 +76,14 @@ MonadSpace inspects **XDG Desktop Portal** (`color-scheme` & `accent-color`), **
 
 ### Option 1: Install `.deb` Package (Kubuntu / Ubuntu / Debian — Recommended)
 
-Download `monadspace_1.1.0_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
+Download `monadspace_1.2.0_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
 
 ```bash
-sudo apt install ./monadspace_1.1.0_amd64.deb
+sudo apt install ./monadspace_1.2.0_amd64.deb
+monadspace setup
 ```
 
-Activate immediately in KDE Plasma (no logout required):
-
-```bash
-kwriteconfig6 --file kwinrc --group Plugins --key monadspaceEnabled true
-monadspace daemon &
-qdbus6 org.kde.KWin /Scripting loadScript /usr/share/kwin/scripts/monadspace/contents/code/main.js monadspace
-qdbus6 org.kde.KWin /Scripting start
-```
-
-Then right-click your KDE Panel → **Add Widgets…** → search for **MonadSpace** to place the compact icon in your panel.
+`monadspace setup` activates the KWin script live, starts the Rust daemon, and drops the compact upward-expanding **MonadSpace** icon directly into your KDE panel (no logout required).
 
 ### Option 2: Build & Install from Source (Rust + One-Command Script)
 

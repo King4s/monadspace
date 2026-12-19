@@ -492,7 +492,7 @@ impl EwmhX11Backend {
         }
 
         StateSnapshot {
-            version: "1.0.0".into(),
+            version: "1.2.0".into(),
             lang: self.lang.code().into(),
             desktop_backend: "ewmh_x11".into(),
             workspace_model: if self.is_global() { "xmonad_global".into() } else { "per_screen".into() },

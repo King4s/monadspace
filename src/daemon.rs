@@ -9,6 +9,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use futures_util::StreamExt;
 use serde_json::{json, Value};
 use zbus::object_server::SignalEmitter;
 use zbus::{interface, Connection, Proxy};
@@ -621,10 +622,56 @@ pub async fn run_daemon() -> Result<()> {
     conn.request_name(SERVICE_NAME).await?;
 
     println!(
-        "[monadspace] Rust D-Bus daemon v1.0.0 ready: {SERVICE_NAME} {OBJECT_PATH} (backend={backend_name}, lang={})",
+        "[monadspace] Rust D-Bus daemon v1.2.0 ready: {SERVICE_NAME} {OBJECT_PATH} (backend={backend_name}, lang={})",
         lang.code()
     );
     println!("[monadspace] Config: {}", config_path().display());
+
+    // Listen to KDE ActivityManager CurrentActivityChanged signals for Activity auto-launch
+    let act_conn = conn.clone();
+    let act_inner = manager.inner.clone();
+    tokio::spawn(async move {
+        let Ok(proxy) = Proxy::new(
+            &act_conn,
+            "org.kde.ActivityManager",
+            "/ActivityManager/Activities",
+            "org.kde.ActivityManager.Activities",
+        )
+        .await
+        else {
+            return;
+        };
+        let Ok(mut stream) = proxy.receive_signal("CurrentActivityChanged").await else {
+            return;
+        };
+        println!("[monadspace] Subscribed to KDE ActivityManager CurrentActivityChanged");
+        while let Some(msg) = stream.next().await {
+            let Ok(act_id) = msg.body().deserialize::<String>() else {
+                continue;
+            };
+            let act_name: String = proxy
+                .call("ActivityName", &(&act_id,))
+                .await
+                .unwrap_or_else(|_| act_id.clone());
+            let mut g = act_inner.lock().unwrap();
+            let entries: Vec<LaunchEntry> = g
+                .cfg
+                .activities
+                .get(&act_name)
+                .map(|a| a.on_enter.clone())
+                .unwrap_or_default();
+            for app in entries {
+                let m = app.effective_match();
+                XmonadManager::spawn_app_if_needed(
+                    &mut g,
+                    &app.cmd,
+                    &m,
+                    &format!("Activity:{act_name}"),
+                    None,
+                );
+            }
+        }
+    });
 
     // Initial sync with KWin or alt backend after 400ms
     let init_mgr = manager.clone();
