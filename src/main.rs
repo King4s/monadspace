@@ -141,7 +141,7 @@ fn main() -> Result<()> {
                             u.current_version,
                             u.latest_version,
                             u.release_url,
-                            if u.deb_url.is_empty() { "-" } else { &u.deb_url }
+                            if u.package_url.is_empty() { "-" } else { &u.package_url }
                         );
                     } else if latest.is_empty() {
                         println!("Could not reach GitHub Releases (current: v{}).", updater::CURRENT_VERSION);

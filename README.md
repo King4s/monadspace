@@ -76,35 +76,22 @@ MonadSpace inspects **XDG Desktop Portal** (`color-scheme` & `accent-color`), **
 
 ## Installation
 
-### Option 1: Install `.deb` Package (Kubuntu / Ubuntu / Debian — Recommended)
+### Universal 1-Line Installer (Works on Any Linux Distro — No Root Needed)
 
-Download `monadspace_2026.1219.1515_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
+Automatically detects your distro and desktop environment, downloads the latest verified release (`SHA-256`), installs to `~/.local/bin/monadspace`, sets up autostart, and activates live in KDE Plasma (5 & 6):
 
 ```bash
-sudo apt install ./monadspace_2026.1219.1515_amd64.deb
-monadspace setup
+curl -fsSL https://raw.githubusercontent.com/King4s/monadspace/main/install-curl.sh | bash
 ```
 
-`monadspace setup` activates the KWin script live, starts the Rust daemon, and drops the compact upward-expanding **MonadSpace** icon directly into your KDE panel (no logout required).
+To update later, just re-run the same command (uses atomic binary swap — safe while running).
 
-### Option 2: Build & Install from Source (Rust + One-Command Script)
-
-Prerequisites: Rust toolchain (`cargo` / `rustc`).
+### Build From Source
 
 ```bash
 git clone https://github.com/King4s/monadspace.git
 cd monadspace
-chmod +x install.sh uninstall.sh build-deb.sh
 ./install.sh
-```
-
-`install.sh` compiles the stripped release binary `monadspace`, installs it to `~/.local/bin/monadspace`, installs the KWin script and compact upward-expanding Plasma 6 Plasmoid, starts the Rust daemon, loads the KWin script live, and adds the icon directly to your panel.
-
-### Building the `.deb` Package Yourself
-
-```bash
-./build-deb.sh
-# Output: ./monadspace_2026.1219.1515_amd64.deb
 ```
 
 ---

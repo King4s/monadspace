@@ -22,7 +22,7 @@ pub struct UpdateInfo {
     pub latest_version: String,
     pub release_url: String,
     #[serde(default)]
-    pub deb_url: String,
+    pub package_url: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -30,7 +30,8 @@ struct CachedCheck {
     checked_at_unix: u64,
     latest_version: String,
     release_url: String,
-    deb_url: String,
+    #[serde(default)]
+    package_url: String,
 }
 
 fn now_unix() -> u64 {
@@ -104,13 +105,13 @@ fn fetch_latest_from_github() -> Option<CachedCheck> {
         .and_then(|v| v.as_str())
         .unwrap_or("https://github.com/King4s/monadspace/releases/latest")
         .to_string();
-    let deb_url = json
+    let package_url = json
         .get("assets")
         .and_then(|v| v.as_array())
         .and_then(|arr| {
             arr.iter().find_map(|a| {
                 let name = a.get("name")?.as_str()?;
-                if name.ends_with(".deb") {
+                if name.ends_with(".tar.gz") {
                     a.get("browser_download_url")?.as_str().map(str::to_string)
                 } else {
                     None
@@ -123,7 +124,7 @@ fn fetch_latest_from_github() -> Option<CachedCheck> {
         checked_at_unix: now_unix(),
         latest_version: tag.trim_start_matches('v').to_string(),
         release_url: html_url,
-        deb_url,
+        package_url,
     };
     write_cache(&entry);
     Some(entry)
@@ -151,7 +152,7 @@ pub fn check_for_update(force: bool) -> (Option<UpdateInfo>, String) {
                 current_version: CURRENT_VERSION.to_string(),
                 latest_version: latest.clone(),
                 release_url: entry.release_url,
-                deb_url: entry.deb_url,
+                package_url: entry.package_url,
             }),
             latest,
         )

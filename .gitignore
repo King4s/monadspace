@@ -1,5 +1,9 @@
 /target/
 *.deb
+*.rpm
+*.pkg.tar.zst
+*.tar.gz
+SHA256SUMS.txt
 *.log
 .DS_Store
 __pycache__/
