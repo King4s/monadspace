@@ -411,7 +411,9 @@
         var cap = String(win.caption || "").toLowerCase();
         if (cls.indexOf("kde-xmonad-panel") !== -1 ||
             name.indexOf("kde-xmonad-panel") !== -1 ||
-            cap.indexOf("kde xmonad workspaces") !== -1 ||
+            cls.indexOf("monadspace") !== -1 ||
+            name.indexOf("monadspace") !== -1 ||
+            cap.indexOf("monadspace") !== -1 ||
             cls.indexOf("plasmashell") !== -1 ||
             cls.indexOf("krunner") !== -1 ||
             cls.indexOf("plasmawindowed") !== -1) {

@@ -12,6 +12,18 @@ Built in **Rust** (`monadspace`, single native binary, zero Python/Qt runtime de
 
 ---
 
+## Screenshots
+
+| Compact Plasma 6 Widget (Expanded Upwards) | Quick-Switcher (`Meta+Alt+G`) |
+| :---: | :---: |
+| ![MonadSpace Plasma 6 Popup](docs/screenshots/plasmoid-popup.png) | ![MonadSpace Quick-Switcher](docs/screenshots/quick-switcher.png) |
+
+### Native Rust 4-Tab Configurator (`monadspace config`)
+
+![MonadSpace Settings Configurator](docs/screenshots/configurator.png)
+
+---
+
 ## Supported Platforms & Backends
 
 | Platform / Desktop | Backend | Status |

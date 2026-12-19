@@ -178,7 +178,7 @@ impl eframe::App for ConfigApp {
 
         egui::TopBottomPanel::bottom("bottom").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                if ui.button(format!("📸 {}", tr(l, "snapshot"))).clicked() {
+                if ui.button(tr(l, "snapshot")).clicked() {
                     let res = self.bridge.snapshot(self.state.focused_screen);
                     self.cfg = self.bridge.get_config();
                     self.status_msg = format!("{} ({})", tr(l, "snapshot_ok"), res);
@@ -289,7 +289,7 @@ impl ConfigApp {
             }
 
             ui.label(format!("{} (Meta+Alt+T)", tr(l, "scratchpad")));
-            ui.text_edit_singleline(&mut self.scratchpad_cmd_buf);
+            ui.add(egui::TextEdit::singleline(&mut self.scratchpad_cmd_buf).desired_width(480.0));
             ui.end_row();
         });
 
@@ -493,9 +493,9 @@ impl JumpApp {
                 json!({"action": "switch", "screen": state.focused_screen, "ws": ws.id}),
             ));
         }
-        entries.push((format!("⚡ {}", tr(lang, "scratchpad")), json!({"action": "toggle_scratchpad"})));
-        entries.push((format!("⇄ {}", tr(lang, "swap_screens")), json!({"action": "swap_screens"})));
-        entries.push((format!("⊞ {}", tr(lang, "cycle_layout")), json!({"action": "cycle_layout"})));
+        entries.push((format!("[Action] {}", tr(lang, "scratchpad")), json!({"action": "toggle_scratchpad"})));
+        entries.push((format!("[Action] {}", tr(lang, "swap_screens")), json!({"action": "swap_screens"})));
+        entries.push((format!("[Action] {}", tr(lang, "cycle_layout")), json!({"action": "cycle_layout"})));
 
         Self {
             lang,
@@ -562,7 +562,7 @@ pub fn run_config_gui() -> Result<()> {
     let bridge = SyncBridge::new()?;
     let title = tr(Lang::detect(), "settings_title").to_string();
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([820.0, 560.0]),
+        viewport: egui::ViewportBuilder::default().with_inner_size([820.0, 620.0]),
         ..Default::default()
     };
     eframe::run_native(&title, opts, Box::new(|_cc| Ok(Box::new(ConfigApp::new(bridge)))))
