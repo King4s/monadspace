@@ -392,6 +392,7 @@ fn run_uninstall(purge: bool) -> Result<()> {
         if let Some(data) = dirs::data_local_dir() {
             let _ = fs::remove_dir_all(data.join("kwin/scripts/monadspace"));
             let _ = fs::remove_dir_all(data.join("plasma/plasmoids/org.kde.plasma.monadspace"));
+            let _ = fs::remove_file(data.join("applications/monadspace.desktop"));
         }
         if let Some(cfg) = dirs::config_dir() {
             let _ = fs::remove_file(cfg.join("autostart/monadspace-daemon.desktop"));
@@ -411,7 +412,22 @@ fn run_uninstall(purge: bool) -> Result<()> {
 
     #[cfg(target_os = "windows")]
     {
+        // Remove Windows Start Menu shortcuts, Autostart & Installed Apps registration
+        let ps_cleanup = r#"
+          Get-Process -Name 'monadspace' -ErrorAction SilentlyContinue | Where-Object { $_.Id -ne $PID } | Stop-Process -Force -ErrorAction SilentlyContinue
+          Remove-Item -Path (Join-Path ([Environment]::GetFolderPath('Programs')) 'MonadSpace') -Recurse -Force -ErrorAction SilentlyContinue
+          Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'MonadSpace' -ErrorAction SilentlyContinue
+          Remove-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\MonadSpace' -Recurse -Force -ErrorAction SilentlyContinue
+        "#;
+        let _ = Command::new("powershell")
+            .args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", ps_cleanup])
+            .status();
         if let Ok(exe) = std::env::current_exe() {
+            if let Some(dir) = exe.parent() {
+                for f in ["launch-daemon.vbs", "launch-config.vbs", "launch-jump.vbs"] {
+                    let _ = fs::remove_file(dir.join(f));
+                }
+            }
             // Schedule self-deletion right after process exits
             let cmd = format!("ping 127.0.0.1 -n 2 >nul & del /f /q \"{}\"", exe.display());
             let _ = Command::new("cmd").args(["/C", &cmd]).spawn();

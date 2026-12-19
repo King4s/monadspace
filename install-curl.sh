@@ -109,6 +109,10 @@ EXTRACT_DIR="$(find "$TMPDIR" -mindepth 1 -maxdepth 1 -type d | sed -n '1p')"
 
 BIN_DIR="$HOME/.local/bin"
 CFG_DIR="$HOME/.config/monadspace"
+IS_UPGRADE=false
+if [[ -x "$BIN_DIR/monadspace" ]]; then
+  IS_UPGRADE=true
+fi
 mkdir -p "$BIN_DIR" "$CFG_DIR"
 
 # Atomic binary swap (safe even if daemon is already running)
@@ -124,7 +128,8 @@ if [[ "$OS" == "linux" ]]; then
   KWIN_DIR="$HOME/.local/share/kwin/scripts/monadspace"
   PLASMOID_DIR="$HOME/.local/share/plasma/plasmoids/org.kde.plasma.monadspace"
   AUTOSTART_DIR="$HOME/.config/autostart"
-  mkdir -p "$KWIN_DIR/contents/code" "$PLASMOID_DIR/contents/ui" "$AUTOSTART_DIR"
+  APPS_DIR="$HOME/.local/share/applications"
+  mkdir -p "$KWIN_DIR/contents/code" "$PLASMOID_DIR/contents/ui" "$AUTOSTART_DIR" "$APPS_DIR"
   cp -f "$EXTRACT_DIR/kwin-script/metadata.json" "$KWIN_DIR/metadata.json"
   cp -f "$EXTRACT_DIR/kwin-script/contents/code/main.js" "$KWIN_DIR/contents/code/main.js"
   cp -f "$EXTRACT_DIR/plasmoid/org.kde.plasma.monadspace/metadata.json" "$PLASMOID_DIR/metadata.json"
@@ -140,6 +145,17 @@ Terminal=false
 OnlyShowIn=KDE;XFCE;X-Cinnamon;MATE;LXQt;GNOME;Hyprland;sway;i3;
 X-GNOME-Autostart-enabled=true
 EOF
+
+  cat > "$APPS_DIR/monadspace.desktop" << EOF
+[Desktop Entry]
+Type=Application
+Name=MonadSpace Settings
+Comment=Configure per-monitor xmonad workspaces, auto-launch & layouts
+Exec=${BIN_DIR}/monadspace config
+Icon=preferences-desktop-virtualdesktops
+Terminal=false
+Categories=Settings;DesktopSettings;Utility;
+EOF
 fi
 
 echo "==> Installed: $("$BIN_DIR/monadspace" --version) (${BIN_DIR}/monadspace)"
@@ -152,6 +168,10 @@ if [[ "$OS" == "linux" && "$NO_SETUP" == "false" && ( -n "${DISPLAY:-}" || -n "$
   if command -v qdbus6 >/dev/null 2>&1 || command -v qdbus >/dev/null 2>&1; then
     echo "==> Activating live in KDE Plasma..."
     "$BIN_DIR/monadspace" setup || true
+  fi
+  if [[ "$IS_UPGRADE" == "false" ]]; then
+    echo "==> Opening MonadSpace Settings..."
+    nohup "$BIN_DIR/monadspace" config >/dev/null 2>&1 &
   fi
 fi
 
