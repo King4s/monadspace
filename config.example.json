@@ -3,6 +3,7 @@
   "num_workspaces": 4,
   "workspace_model": "xmonad_global",
   "backend": "auto",
+  "ui_style": "auto",
   "bar_mode": "hidden",
   "virtual_split_screens": "auto",
   "auto_tile": true,

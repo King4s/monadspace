@@ -285,7 +285,7 @@
             win.skipPager = true;
         } catch (e) {}
         var w = Math.min(540, g.width - 40);
-        var h = Math.min(420, g.height - 80);
+        var h = Math.min(480, g.height - 80);
         try {
             win.frameGeometry = {
                 x: g.x + Math.round((g.width - w) / 2),

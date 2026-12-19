@@ -14,13 +14,17 @@ Built in **Rust** (`monadspace`, single native binary, zero Python/Qt runtime de
 
 ## Screenshots
 
-| Compact Plasma 6 Widget (Expanded Upwards) | Quick-Switcher (`Meta+Alt+G`) |
+| Compact Plasma 6 Widget (Expanded Upwards) | Quick-Switcher (`Meta+Alt+G`, Breeze Light Auto) |
 | :---: | :---: |
 | ![MonadSpace Plasma 6 Popup](docs/screenshots/plasmoid-popup.png) | ![MonadSpace Quick-Switcher](docs/screenshots/quick-switcher.png) |
 
-### Native Rust 4-Tab Configurator (`monadspace config`)
+### Adaptive OS Visuals — Automatically Matches Your Desktop
 
-![MonadSpace Settings Configurator](docs/screenshots/configurator.png)
+MonadSpace inspects **XDG Desktop Portal** (`color-scheme` & `accent-color`), **KDE `kdeglobals`**, **GTK settings**, and your **live compositor/blur effects** (`KWin`, `Hyprland`, `X11`) to automatically pick **Light/Dark**, your exact OS accent color, and the matching surface richness (**`Glass`** / **`Native`** / **`Minimal`**):
+
+| Auto-Detected KDE Breeze Light (`Native`) | Full Compositor / Blur Desktop (`Dark / Glass`) |
+| :---: | :---: |
+| ![MonadSpace Breeze Light Native](docs/screenshots/configurator-light.png) | ![MonadSpace Dark Glass](docs/screenshots/configurator-dark-glass.png) |
 
 ---
 
@@ -58,6 +62,10 @@ Built in **Rust** (`monadspace`, single native binary, zero Python/Qt runtime de
 * **Per-Workspace Layouts & Floating Scratchpad:**
   * Cycle **Tall** (master-stack), **Monocle** (full work area), and **Floating** per workspace (`Meta+Alt+Space`).
   * Toggle a centered floating **Scratchpad** (`Meta+Alt+T`) across all workspaces (tracked by OS PID + window title).
+* **Adaptive OS Theme & Compositor Richness (`ui_style: "auto" | "glass" | "native" | "minimal"`):**
+  * Automatically reads Light/Dark mode and exact OS accent color via **XDG Desktop Portal**, **KDE `kdeglobals`**, and **GTK settings**, plus detects whether compositing & blur are active (`KWin` / `Hyprland` / `X11`).
+  * Renders **`Glass`** (translucent viewport, 10 px soft corners) on full glass/blur desktops, **`Native`** (crisp opaque OS palette, 6 px corners) on standard Breeze/Adwaita desktops, and **`Minimal`** (sharp 2 px corners, zero shadows/transparency) on lightweight/non-composited WMs.
+  * Inspect what was detected anytime with `monadspace theme`.
 * **Automatic OS Language Support (i18n):**
   * Reads your OS locale (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`, or override via `MONADSPACE_LANG`) across the Rust CLI/TUI, native Rust `egui` Configurator & Quick-Switcher, KWin OSD, and Plasma 6 Plasmoid.
   * Built-in translations: **English (`en`), Danish (`da`), German (`de`), Swedish (`sv`), Norwegian (`nb`/`nn`), French (`fr`), Spanish (`es`), Dutch (`nl`), Polish (`pl`)**.
@@ -68,10 +76,10 @@ Built in **Rust** (`monadspace`, single native binary, zero Python/Qt runtime de
 
 ### Option 1: Install `.deb` Package (Kubuntu / Ubuntu / Debian — Recommended)
 
-Download `monadspace_1.0.0_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
+Download `monadspace_1.1.0_amd64.deb` from **[GitHub Releases](https://github.com/King4s/monadspace/releases)** and install:
 
 ```bash
-sudo apt install ./monadspace_1.0.0_amd64.deb
+sudo apt install ./monadspace_1.1.0_amd64.deb
 ```
 
 Activate immediately in KDE Plasma (no logout required):
@@ -102,7 +110,7 @@ chmod +x install.sh uninstall.sh build-deb.sh
 
 ```bash
 ./build-deb.sh
-# Output: ./monadspace_1.0.0_amd64.deb
+# Output: ./monadspace_1.1.0_amd64.deb
 ```
 
 ---

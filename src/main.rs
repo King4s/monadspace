@@ -7,6 +7,7 @@ mod daemon;
 mod gui;
 mod i18n;
 mod state;
+mod theme;
 
 use anyhow::Result;
 use clap::{Parser, Subcommand};
@@ -17,7 +18,7 @@ use crate::i18n::Lang;
 #[derive(Parser)]
 #[command(
     name = "monadspace",
-    version = "1.0.0",
+    version = "1.1.0",
     about = "Cross-OS xmonad-style per-monitor workspaces, greedyView, auto-launch & scratchpad (Rust)"
 )]
 struct Cli {
@@ -41,6 +42,8 @@ enum Commands {
     Json,
     /// Dump OS-localized UI strings as JSON (used by Plasma 6 Plasmoid & KWin)
     I18n,
+    /// Inspect detected OS theme, accent color & compositor visual tier (glass / native / minimal)
+    Theme,
     /// Switch a specific monitor to a workspace
     Switch { screen: i32, ws: u32 },
     /// Swap workspaces between monitors (xmonad swap)
@@ -102,6 +105,11 @@ fn main() -> Result<()> {
             Some(Commands::Json) => {
                 let c = ctl::Client::connect().await?;
                 println!("{}", c.get_state_raw().await?);
+            }
+            Some(Commands::Theme) => {
+                let cfg = config::load_config();
+                let t = theme::OsTheme::detect_async(&cfg.ui_style).await;
+                println!("{}", serde_json::to_string_pretty(&t)?);
             }
             Some(Commands::Switch { screen, ws }) => {
                 let c = ctl::Client::connect().await?;

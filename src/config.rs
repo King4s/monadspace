@@ -93,6 +93,8 @@ pub struct Config {
     pub workspace_model: String,
     #[serde(default = "default_auto")]
     pub backend: String,
+    #[serde(default = "default_auto")]
+    pub ui_style: String,
     #[serde(default = "default_bar_mode")]
     pub bar_mode: String,
     #[serde(default = "default_split_value")]
@@ -216,6 +218,7 @@ impl Default for Config {
             num_workspaces: default_num_ws(),
             workspace_model: default_model(),
             backend: default_auto(),
+            ui_style: default_auto(),
             bar_mode: default_bar_mode(),
             virtual_split_screens: default_split_value(),
             auto_tile: true,

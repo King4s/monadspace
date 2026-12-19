@@ -13,6 +13,7 @@ use crate::config::{Config, DesktopApp, LaunchEntry, WindowRule, WorkspaceConfig
 use crate::ctl::Client;
 use crate::i18n::{tr, Lang};
 use crate::state::StateSnapshot;
+use crate::theme::OsTheme;
 
 struct SyncBridge {
     rt: Arc<tokio::runtime::Runtime>,
@@ -95,6 +96,11 @@ impl SyncBridge {
             })
             .unwrap_or(false)
     }
+
+    fn detect_theme(&self, ui_style: &str) -> OsTheme {
+        let style = ui_style.to_string();
+        self.rt.block_on(async move { OsTheme::detect_async(&style).await })
+    }
 }
 
 #[derive(PartialEq, Eq, Clone, Copy)]
@@ -108,6 +114,7 @@ enum Tab {
 struct ConfigApp {
     lang: Lang,
     bridge: SyncBridge,
+    theme: OsTheme,
     tab: Tab,
     cfg: Config,
     state: StateSnapshot,
@@ -127,7 +134,7 @@ struct ConfigApp {
 }
 
 impl ConfigApp {
-    fn new(bridge: SyncBridge) -> Self {
+    fn new(bridge: SyncBridge, theme: OsTheme) -> Self {
         let lang = Lang::detect();
         let cfg = bridge.get_config();
         let state = bridge.get_state();
@@ -137,6 +144,7 @@ impl ConfigApp {
         Self {
             lang,
             bridge,
+            theme,
             tab: Tab::General,
             cfg,
             state,
@@ -167,10 +175,11 @@ impl eframe::App for ConfigApp {
                 ui.selectable_value(&mut self.tab, Tab::Windows, tr(l, "tab_windows"));
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     ui.small(format!(
-                        "{}: {} | {}",
+                        "{}: {} | {:?}/{:?}",
                         tr(l, "desktop_backend"),
                         self.state.desktop_backend,
-                        self.state.backend_active
+                        self.theme.color_scheme,
+                        self.theme.surface_tier
                     ));
                 });
             });
@@ -266,6 +275,21 @@ impl ConfigApp {
                         ui.selectable_value(&mut self.cfg.desktop_backend, opt.into(), opt);
                     }
                 });
+            ui.end_row();
+
+            ui.label(tr(l, "ui_style"));
+            let prev_style = self.cfg.ui_style.clone();
+            egui::ComboBox::from_id_salt("ui_style_box")
+                .selected_text(&self.cfg.ui_style)
+                .show_ui(ui, |ui| {
+                    for opt in ["auto", "glass", "native", "minimal"] {
+                        ui.selectable_value(&mut self.cfg.ui_style, opt.into(), opt);
+                    }
+                });
+            if self.cfg.ui_style != prev_style {
+                self.theme = self.bridge.detect_theme(&self.cfg.ui_style);
+                self.theme.apply_to_egui(ui.ctx());
+            }
             ui.end_row();
 
             if !self.cfg.profiles.is_empty() {
@@ -540,19 +564,25 @@ impl eframe::App for JumpApp {
         }
 
         egui::CentralPanel::default().show(ctx, |ui| {
-            let resp = ui.add_sized(
-                [ui.available_width(), 30.0],
-                egui::TextEdit::singleline(&mut self.query).hint_text(tr(l, "search_placeholder")),
+            let resp = ui.add(
+                egui::TextEdit::singleline(&mut self.query)
+                    .desired_width(f32::INFINITY)
+                    .margin(egui::Margin::symmetric(10, 7))
+                    .hint_text(tr(l, "search_placeholder")),
             );
             resp.request_focus();
+            ui.add_space(4.0);
             ui.separator();
+            ui.add_space(2.0);
             egui::ScrollArea::vertical().show(ui, |ui| {
-                for (i, (label, payload)) in filtered.iter().enumerate() {
-                    if ui.selectable_label(i == self.selected, label).clicked() {
-                        self.bridge.send_cmd(payload.clone());
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
+                    for (i, (label, payload)) in filtered.iter().enumerate() {
+                        if ui.selectable_label(i == self.selected, label).clicked() {
+                            self.bridge.send_cmd(payload.clone());
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
                     }
-                }
+                });
             });
         });
     }
@@ -560,25 +590,51 @@ impl eframe::App for JumpApp {
 
 pub fn run_config_gui() -> Result<()> {
     let bridge = SyncBridge::new()?;
+    let cfg = bridge.get_config();
+    let theme = bridge.detect_theme(&cfg.ui_style);
     let title = tr(Lang::detect(), "settings_title").to_string();
+    let mut vp = egui::ViewportBuilder::default().with_inner_size([820.0, 640.0]);
+    if theme.is_transparent() {
+        vp = vp.with_transparent(true);
+    }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default().with_inner_size([820.0, 620.0]),
+        viewport: vp,
         ..Default::default()
     };
-    eframe::run_native(&title, opts, Box::new(|_cc| Ok(Box::new(ConfigApp::new(bridge)))))
-        .map_err(|e| anyhow::anyhow!("GUI error: {e}"))
+    eframe::run_native(
+        &title,
+        opts,
+        Box::new(move |cc| {
+            theme.apply_to_egui(&cc.egui_ctx);
+            Ok(Box::new(ConfigApp::new(bridge, theme)))
+        }),
+    )
+    .map_err(|e| anyhow::anyhow!("GUI error: {e}"))
 }
 
 pub fn run_jump_gui() -> Result<()> {
     let bridge = SyncBridge::new()?;
+    let cfg = bridge.get_config();
+    let theme = bridge.detect_theme(&cfg.ui_style);
     let title = tr(Lang::detect(), "jump_title").to_string();
+    let mut vp = egui::ViewportBuilder::default()
+        .with_inner_size([540.0, 440.0])
+        .with_decorations(false)
+        .with_always_on_top();
+    if theme.is_transparent() {
+        vp = vp.with_transparent(true);
+    }
     let opts = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_inner_size([520.0, 360.0])
-            .with_decorations(false)
-            .with_always_on_top(),
+        viewport: vp,
         ..Default::default()
     };
-    eframe::run_native(&title, opts, Box::new(|_cc| Ok(Box::new(JumpApp::new(bridge)))))
-        .map_err(|e| anyhow::anyhow!("GUI error: {e}"))
+    eframe::run_native(
+        &title,
+        opts,
+        Box::new(move |cc| {
+            theme.apply_to_egui(&cc.egui_ctx);
+            Ok(Box::new(JumpApp::new(bridge)))
+        }),
+    )
+    .map_err(|e| anyhow::anyhow!("GUI error: {e}"))
 }
