@@ -630,7 +630,9 @@ pub fn run_config_gui() -> Result<()> {
     let cfg = bridge.get_config();
     let theme = bridge.detect_theme(&cfg.ui_style);
     let title = tr(Lang::detect(), "settings_title").to_string();
-    let mut vp = egui::ViewportBuilder::default().with_inner_size([820.0, 640.0]);
+    let mut vp = egui::ViewportBuilder::default()
+        .with_inner_size([820.0, 640.0])
+        .with_icon(std::sync::Arc::new(crate::icon::egui_icon_data()));
     if theme.is_transparent() {
         vp = vp.with_transparent(true);
         crate::theme::request_kwin_blur_behind(&title);
@@ -657,6 +659,7 @@ pub fn run_jump_gui() -> Result<()> {
     let title = tr(Lang::detect(), "jump_title").to_string();
     let mut vp = egui::ViewportBuilder::default()
         .with_inner_size([540.0, 440.0])
+        .with_icon(std::sync::Arc::new(crate::icon::egui_icon_data()))
         .with_decorations(false)
         .with_always_on_top();
     if theme.is_transparent() {
@@ -841,6 +844,7 @@ pub fn run_update_dialog() -> Result<()> {
     let title = tr(lang, "update_prompt_title").to_string();
     let mut vp = egui::ViewportBuilder::default()
         .with_inner_size([560.0, 380.0])
+        .with_icon(std::sync::Arc::new(crate::icon::egui_icon_data()))
         .with_always_on_top();
     if theme.is_transparent() {
         vp = vp.with_transparent(true);

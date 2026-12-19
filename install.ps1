@@ -54,6 +54,12 @@ try {
     if (-not $ExeSrc) { throw "monadspace.exe not found inside archive." }
     Copy-Item -Path $ExeSrc.FullName -Destination $ExePath -Force
 
+    $IcoPath = Join-Path $InstallDir "monadspace.ico"
+    $IcoSrc = Get-ChildItem -Path $TmpDir -Recurse -Filter "monadspace.ico" | Select-Object -First 1
+    if ($IcoSrc) {
+        Copy-Item -Path $IcoSrc.FullName -Destination $IcoPath -Force
+    }
+
     # Tiny silent launcher scripts so neither daemon nor Start Menu GUI flashes a black console window
     $SilentVbs = Join-Path $InstallDir "launch-daemon.vbs"
     @(
@@ -92,6 +98,7 @@ try {
         if ($Args) { $sc.Arguments = $Args }
         $sc.WorkingDirectory = $InstallDir
         $sc.Description = $Desc
+        if (Test-Path $IcoPath) { $sc.IconLocation = "$IcoPath,0" }
         $sc.Save()
     }
 
@@ -112,6 +119,9 @@ try {
     Set-ItemProperty -Path $UninstKey -Name "DisplayVersion" -Value $VerRaw.Trim()
     Set-ItemProperty -Path $UninstKey -Name "Publisher" -Value "MonadSpace (King4s)"
     Set-ItemProperty -Path $UninstKey -Name "InstallLocation" -Value $InstallDir
+    if (Test-Path $IcoPath) {
+        Set-ItemProperty -Path $UninstKey -Name "DisplayIcon" -Value $IcoPath
+    }
     Set-ItemProperty -Path $UninstKey -Name "UninstallString" -Value "`"$ExePath`" uninstall"
     Set-ItemProperty -Path $UninstKey -Name "URLInfoAbout" -Value "https://github.com/King4s/monadspace"
     Set-ItemProperty -Path $UninstKey -Name "NoModify" -Value 1 -Type DWord

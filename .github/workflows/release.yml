@@ -50,9 +50,10 @@ jobs:
           VERSION="$(grep -m1 '^version' Cargo.toml | sed -E 's/.*"([^"]+)".*/\1/')"
           STAGE="$(mktemp -d)"
           ROOT="$STAGE/monadspace-${VERSION}-${{ matrix.target_label }}"
-          mkdir -p "$ROOT/target/release" "$ROOT/kwin-script/contents/code" "$ROOT/plasmoid/org.kde.plasma.monadspace/contents/ui"
+          mkdir -p "$ROOT/target/release" "$ROOT/assets" "$ROOT/kwin-script/contents/code" "$ROOT/plasmoid/org.kde.plasma.monadspace/contents/ui"
           cp target/release/monadspace "$ROOT/target/release/monadspace"
           cp install.sh uninstall.sh config.example.json LICENSE README.md "$ROOT/"
+          cp assets/monadspace.svg "$ROOT/assets/"
           cp kwin-script/metadata.json "$ROOT/kwin-script/"
           cp kwin-script/contents/code/main.js "$ROOT/kwin-script/contents/code/"
           cp plasmoid/org.kde.plasma.monadspace/metadata.json "$ROOT/plasmoid/org.kde.plasma.monadspace/"
@@ -67,6 +68,7 @@ jobs:
           $outDir = "monadspace-$ver-windows-x86_64"
           New-Item -ItemType Directory -Path $outDir -Force | Out-Null
           Copy-Item target/release/monadspace.exe "$outDir/"
+          Copy-Item assets/monadspace.ico "$outDir/"
           Copy-Item config.example.json, LICENSE, README.md "$outDir/"
           Compress-Archive -Path $outDir -DestinationPath "monadspace-$ver-windows-x86_64.zip" -Force
 

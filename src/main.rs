@@ -9,6 +9,7 @@ mod daemon;
 mod daemon_local;
 mod gui;
 mod i18n;
+mod icon;
 mod state;
 mod theme;
 mod updater;

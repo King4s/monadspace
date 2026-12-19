@@ -129,7 +129,11 @@ if [[ "$OS" == "linux" ]]; then
   PLASMOID_DIR="$HOME/.local/share/plasma/plasmoids/org.kde.plasma.monadspace"
   AUTOSTART_DIR="$HOME/.config/autostart"
   APPS_DIR="$HOME/.local/share/applications"
-  mkdir -p "$KWIN_DIR/contents/code" "$PLASMOID_DIR/contents/ui" "$AUTOSTART_DIR" "$APPS_DIR"
+  ICON_DIR="$HOME/.local/share/icons/hicolor/scalable/apps"
+  mkdir -p "$KWIN_DIR/contents/code" "$PLASMOID_DIR/contents/ui" "$AUTOSTART_DIR" "$APPS_DIR" "$ICON_DIR"
+  if [[ -f "$EXTRACT_DIR/assets/monadspace.svg" ]]; then
+    cp -f "$EXTRACT_DIR/assets/monadspace.svg" "$ICON_DIR/monadspace.svg"
+  fi
   cp -f "$EXTRACT_DIR/kwin-script/metadata.json" "$KWIN_DIR/metadata.json"
   cp -f "$EXTRACT_DIR/kwin-script/contents/code/main.js" "$KWIN_DIR/contents/code/main.js"
   cp -f "$EXTRACT_DIR/plasmoid/org.kde.plasma.monadspace/metadata.json" "$PLASMOID_DIR/metadata.json"
@@ -152,7 +156,7 @@ Type=Application
 Name=MonadSpace Settings
 Comment=Configure per-monitor xmonad workspaces, auto-launch & layouts
 Exec=${BIN_DIR}/monadspace config
-Icon=preferences-desktop-virtualdesktops
+Icon=monadspace
 Terminal=false
 Categories=Settings;DesktopSettings;Utility;
 EOF

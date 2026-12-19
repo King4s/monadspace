@@ -21,6 +21,10 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use serde_json::{json, Value};
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
+use windows_sys::Win32::Graphics::Gdi::{
+    CreateBitmap, CreateDIBSection, DeleteObject, BITMAPV5HEADER, BI_BITFIELDS, DIB_RGB_COLORS,
+    HBITMAP,
+};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     RegisterHotKey, UnregisterHotKey, MOD_ALT, MOD_NOREPEAT, MOD_WIN, VK_SPACE,
@@ -29,11 +33,11 @@ use windows_sys::Win32::UI::Shell::{
     Shell_NotifyIconW, NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, DestroyWindow,
-    DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW, PostQuitMessage, RegisterClassW,
-    SetForegroundWindow, TrackPopupMenu, TranslateMessage, IDI_APPLICATION, MF_SEPARATOR,
-    MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_LEFTALIGN, WM_APP, WM_COMMAND, WM_DESTROY, WM_HOTKEY,
-    WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
+    AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
+    DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, LoadIconW,
+    PostQuitMessage, RegisterClassW, SetForegroundWindow, TrackPopupMenu, TranslateMessage, HICON,
+    ICONINFO, IDI_APPLICATION, MF_SEPARATOR, MF_STRING, MSG, TPM_BOTTOMALIGN, TPM_LEFTALIGN,
+    WM_APP, WM_COMMAND, WM_DESTROY, WM_HOTKEY, WM_LBUTTONUP, WM_RBUTTONUP, WNDCLASSW,
 };
 
 const WM_TRAYICON: u32 = WM_APP + 1;
@@ -64,6 +68,65 @@ static DISPATCHER: OnceLock<CmdDispatcher> = OnceLock::new();
 
 fn to_wide(s: &str) -> Vec<u16> {
     OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+}
+
+/// Builds a crisp 32x32 ARGB Win32 HICON from `crate::icon::render_tray_rgba(32)`.
+unsafe fn create_monadspace_hicon() -> HICON {
+    let size: i32 = 32;
+    let rgba = crate::icon::render_tray_rgba(size as u32);
+
+    let mut hdr: BITMAPV5HEADER = std::mem::zeroed();
+    hdr.bV5Size = std::mem::size_of::<BITMAPV5HEADER>() as u32;
+    hdr.bV5Width = size;
+    hdr.bV5Height = -size; // top-down DIB
+    hdr.bV5Planes = 1;
+    hdr.bV5BitCount = 32;
+    hdr.bV5Compression = BI_BITFIELDS;
+    hdr.bV5RedMask = 0x00FF_0000;
+    hdr.bV5GreenMask = 0x0000_FF00;
+    hdr.bV5BlueMask = 0x0000_00FF;
+    hdr.bV5AlphaMask = 0xFF00_0000;
+
+    let mut bits: *mut std::ffi::c_void = std::ptr::null_mut();
+    let color_bmp: HBITMAP = CreateDIBSection(
+        std::ptr::null_mut(),
+        &hdr as *const BITMAPV5HEADER as *const _,
+        DIB_RGB_COLORS,
+        &mut bits,
+        std::ptr::null_mut(),
+        0,
+    );
+    if color_bmp.is_null() || bits.is_null() {
+        return LoadIconW(std::ptr::null_mut(), IDI_APPLICATION);
+    }
+
+    // Write BGRA pixels (Win32 32-bit ARGB DIB layout)
+    let dst = std::slice::from_raw_parts_mut(bits as *mut u8, (size * size * 4) as usize);
+    for i in 0..(size * size) as usize {
+        dst[i * 4] = rgba[i * 4 + 2];     // B
+        dst[i * 4 + 1] = rgba[i * 4 + 1]; // G
+        dst[i * 4 + 2] = rgba[i * 4];     // R
+        dst[i * 4 + 3] = rgba[i * 4 + 3]; // A
+    }
+
+    // Monochrome AND mask (all 0s -> alpha channel governs transparency)
+    let mask_bmp: HBITMAP = CreateBitmap(size, size, 1, 1, std::ptr::null());
+    let ii = ICONINFO {
+        fIcon: 1,
+        xHotspot: 0,
+        yHotspot: 0,
+        hbmMask: mask_bmp,
+        hbmColor: color_bmp,
+    };
+    let hicon = CreateIconIndirect(&ii);
+    DeleteObject(color_bmp as *mut _);
+    DeleteObject(mask_bmp as *mut _);
+
+    if hicon.is_null() {
+        LoadIconW(std::ptr::null_mut(), IDI_APPLICATION)
+    } else {
+        hicon
+    }
 }
 
 fn spawn_self(arg: &str) {
@@ -186,13 +249,14 @@ where
     std::thread::spawn(|| unsafe {
         let hinst = GetModuleHandleW(std::ptr::null());
         let cls_name = to_wide("MonadSpaceTrayClass");
+        let custom_icon = create_monadspace_hicon();
         let wc = WNDCLASSW {
             style: 0,
             lpfnWndProc: Some(wnd_proc),
             cbClsExtra: 0,
             cbWndExtra: 0,
             hInstance: hinst,
-            hIcon: LoadIconW(std::ptr::null_mut(), IDI_APPLICATION),
+            hIcon: custom_icon,
             hCursor: std::ptr::null_mut(),
             hbrBackground: std::ptr::null_mut(),
             lpszMenuName: std::ptr::null(),
@@ -216,6 +280,7 @@ where
             std::ptr::null(),
         );
         if hwnd.is_null() {
+            DestroyIcon(custom_icon);
             return;
         }
 
@@ -230,14 +295,14 @@ where
         let _ = RegisterHotKey(hwnd, HK_JUMP, mods, b'G' as u32);
         let _ = RegisterHotKey(hwnd, HK_CONFIG, mods, b'C' as u32);
 
-        // Add compact System Tray icon
+        // Add compact System Tray icon (custom 3-pane MonadSpace icon)
         let mut nid: NOTIFYICONDATAW = std::mem::zeroed();
         nid.cbSize = std::mem::size_of::<NOTIFYICONDATAW>() as u32;
         nid.hWnd = hwnd;
         nid.uID = TRAY_UID;
         nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
         nid.uCallbackMessage = WM_TRAYICON;
-        nid.hIcon = LoadIconW(std::ptr::null_mut(), IDI_APPLICATION);
+        nid.hIcon = custom_icon;
         let tip = to_wide("MonadSpace — Left-click: Quick-Switcher | Right-click: Menu");
         for (i, ch) in tip.iter().take(nid.szTip.len() - 1).enumerate() {
             nid.szTip[i] = *ch;
@@ -251,5 +316,6 @@ where
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }
+        DestroyIcon(custom_icon);
     });
 }
