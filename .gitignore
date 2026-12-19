@@ -3,6 +3,7 @@
 *.rpm
 *.pkg.tar.zst
 *.tar.gz
+*.zip
 SHA256SUMS.txt
 *.log
 .DS_Store
