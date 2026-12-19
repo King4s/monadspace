@@ -48,7 +48,7 @@ find_asset_url() {
   printf '%s' "$RELEASE_JSON" \
     | grep '"browser_download_url"' \
     | sed -E 's/.*"browser_download_url"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/' \
-    | grep -F "$ext" \
+    | grep -F -- "$ext" \
     | head -n1 || true
 }
 
@@ -70,7 +70,7 @@ curl -fL --progress-bar "$TAR_URL" -o "$TAR_FILE"
 if [[ -n "$SUMS_URL" ]] && command -v sha256sum >/dev/null 2>&1; then
   echo "==> Verifying SHA-256 checksum..."
   curl -fsSL "$SUMS_URL" -o "$TMPDIR/SHA256SUMS.txt"
-  EXPECTED="$(grep -F "$(basename "$TAR_FILE")" "$TMPDIR/SHA256SUMS.txt" | awk '{print $1}' | head -n1 || true)"
+  EXPECTED="$(grep -F -- "$(basename "$TAR_FILE")" "$TMPDIR/SHA256SUMS.txt" | awk '{print $1}' | head -n1 || true)"
   if [[ -n "$EXPECTED" ]]; then
     ACTUAL="$(sha256sum "$TAR_FILE" | awk '{print $1}')"
     if [[ "$EXPECTED" != "$ACTUAL" ]]; then
