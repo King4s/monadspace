@@ -52,7 +52,7 @@ JSON.stringify(out);
 "#;
     if let Ok(out) = Command::new("osascript").args(["-l", "JavaScript", "-e", script]).output() {
         if let Ok(arr) = serde_json::from_slice::<Vec<Value>>(&out.stdout) {
-            let parsed: Vec<MacScreen> = arr
+            let mut parsed: Vec<MacScreen> = arr
                 .into_iter()
                 .map(|v| MacScreen {
                     name: v.get("name").and_then(|x| x.as_str()).unwrap_or("Display").into(),
@@ -62,6 +62,7 @@ JSON.stringify(out);
                     h: v.get("h").and_then(|x| x.as_i64()).unwrap_or(900) as i32,
                 })
                 .collect();
+            parsed.sort_by_key(|s| (s.x, s.y));
             if !parsed.is_empty() {
                 return parsed;
             }
