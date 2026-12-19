@@ -462,6 +462,7 @@ impl OsTheme {
         };
 
         visuals.override_text_color = Some(fg);
+        visuals.hyperlink_color = accent_c;
         visuals.panel_fill = bg;
         visuals.window_fill = bg;
         visuals.faint_bg_color = faint;

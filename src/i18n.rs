@@ -141,6 +141,15 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::Da, "check_updates") => "Tjek for opdatering",
         (Lang::Da, "update_available") => "Ny version tilgængelig",
         (Lang::Da, "up_to_date") => "Du har nyeste version",
+        (Lang::Da, "update_prompt_title") => "MonadSpace — Ny version tilgængelig",
+        (Lang::Da, "update_prompt_ask") => "Vil du installere den nye version nu?",
+        (Lang::Da, "changelog") => "Ændringer (Changelog)",
+        (Lang::Da, "view_full_changelog") => "Åbn fuld changelog på GitHub",
+        (Lang::Da, "update_now") => "Opdater nu",
+        (Lang::Da, "later") => "Senere",
+        (Lang::Da, "skip_version") => "Spring denne version over",
+        (Lang::Da, "updating") => "Downloader og installerer (SHA-256)...",
+        (Lang::Da, "updated_ok") => "Opdateret! Den nye version er klar.",
 
         // --- German ---
         (Lang::De, "app_title") => "MonadSpace",
@@ -201,6 +210,15 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (Lang::De, "check_updates") => "Nach Updates suchen",
         (Lang::De, "update_available") => "Neue Version verfügbar",
         (Lang::De, "up_to_date") => "Bereits aktuell",
+        (Lang::De, "update_prompt_title") => "MonadSpace — Neue Version verfügbar",
+        (Lang::De, "update_prompt_ask") => "Möchten Sie die neue Version jetzt installieren?",
+        (Lang::De, "changelog") => "Änderungsprotokoll (Changelog)",
+        (Lang::De, "view_full_changelog") => "Vollständiges Changelog auf GitHub öffnen",
+        (Lang::De, "update_now") => "Jetzt aktualisieren",
+        (Lang::De, "later") => "Später",
+        (Lang::De, "skip_version") => "Diese Version überspringen",
+        (Lang::De, "updating") => "Wird heruntergeladen und installiert (SHA-256)...",
+        (Lang::De, "updated_ok") => "Aktualisiert! Die neue Version ist bereit.",
 
         // --- Swedish ---
         (Lang::Sv, "screen") => "Skärm",
@@ -370,6 +388,15 @@ pub fn tr(lang: Lang, key: &str) -> &'static str {
         (_, "check_updates") => "Check for updates",
         (_, "update_available") => "Update available",
         (_, "up_to_date") => "Up to date",
+        (_, "update_prompt_title") => "MonadSpace — Update Available",
+        (_, "update_prompt_ask") => "Do you want to install the new version now?",
+        (_, "changelog") => "What's new (Changelog)",
+        (_, "view_full_changelog") => "Open full changelog on GitHub",
+        (_, "update_now") => "Update now",
+        (_, "later") => "Later",
+        (_, "skip_version") => "Skip this version",
+        (_, "updating") => "Downloading & verifying SHA-256...",
+        (_, "updated_ok") => "Updated! The new version is installed.",
         _ => "",
     }
 }
@@ -433,6 +460,15 @@ pub const ALL_KEYS: &[&str] = &[
     "check_updates",
     "update_available",
     "up_to_date",
+    "update_prompt_title",
+    "update_prompt_ask",
+    "changelog",
+    "view_full_changelog",
+    "update_now",
+    "later",
+    "skip_version",
+    "updating",
+    "updated_ok",
 ];
 
 pub fn strings_map(lang: Lang) -> BTreeMap<String, String> {

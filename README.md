@@ -66,8 +66,9 @@ MonadSpace inspects **XDG Desktop Portal** (`color-scheme` & `accent-color`), **
   * Automatically reads Light/Dark mode and exact OS accent color via **XDG Desktop Portal**, **KDE `kdeglobals`**, and **GTK settings**, plus detects whether compositing & blur are active (`KWin` / `Hyprland` / `X11`).
   * Renders **`Glass`** (translucent viewport, 10 px soft corners) on full glass/blur desktops, **`Native`** (crisp opaque OS palette, 6 px corners) on standard Breeze/Adwaita desktops, and **`Minimal`** (sharp 2 px corners, zero shadows/transparency) on lightweight/non-composited WMs.
   * Inspect what was detected anytime with `monadspace theme`.
-* **Automatic Update Check (`auto_check_updates` / `monadspace check-update`):**
-  * Non-blocking 24h-cached background check against GitHub Releases (toggleable in Settings or `config.json`), displaying an update banner in the Plasmoid popup, Settings GUI, and `monadspace status` whenever a newer version is released.
+* **Automatic Update Check & Interactive Update Popup (`auto_check_updates` / `monadspace update`):**
+  * Non-blocking 24h-cached background check against GitHub Releases (toggleable in Settings or `config.json`).
+  * When a newer version is available, displays an OS-themed confirmation popup showing the inline **Changelog** + link to GitHub Release Notes, with **Update now** (runs the SHA-256-verified `install-curl.sh`), **Later**, or **Skip this version**.
 * **Automatic OS Language Support (i18n):**
   * Reads your OS locale (`LC_ALL`, `LC_MESSAGES`, `LANGUAGE`, `LANG`, or override via `MONADSPACE_LANG`) across the Rust CLI/TUI, native Rust `egui` Configurator & Quick-Switcher, KWin OSD, and Plasma 6 Plasmoid.
   * Built-in translations: **English (`en`), Danish (`da`), German (`de`), Swedish (`sv`), Norwegian (`nb`/`nn`), French (`fr`), Spanish (`es`), Dutch (`nl`), Polish (`pl`)**.

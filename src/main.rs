@@ -53,6 +53,10 @@ enum Commands {
         #[arg(long)]
         json: bool,
     },
+    /// Download and install the latest MonadSpace release via the SHA-256-verified curl installer
+    Update,
+    /// Show the interactive update prompt with changelog (triggered automatically when a new version is found)
+    UpdateDialog,
     /// Switch a specific monitor to a workspace
     Switch { screen: i32, ws: u32 },
     /// Swap workspaces between monitors (xmonad swap)
@@ -91,6 +95,13 @@ fn main() -> Result<()> {
     match cli.command {
         Some(Commands::Config) => return gui::run_config_gui(),
         Some(Commands::Jump) => return gui::run_jump_gui(),
+        Some(Commands::UpdateDialog) => return gui::run_update_dialog(),
+        Some(Commands::Update) => {
+            println!("Updating MonadSpace via {} ...", updater::INSTALL_CURL_URL);
+            let out = updater::run_self_update()?;
+            println!("{out}");
+            return Ok(());
+        }
         Some(Commands::I18n) => {
             ctl::print_i18n_json();
             return Ok(());
@@ -223,7 +234,7 @@ fn main() -> Result<()> {
                 let c = ctl::Client::connect().await?;
                 c.send_command(&json!({"action": "sync_state"})).await?;
             }
-            Some(Commands::Config | Commands::Jump | Commands::I18n | Commands::Setup) => unreachable!(),
+            Some(Commands::Config | Commands::Jump | Commands::I18n | Commands::Setup | Commands::Update | Commands::UpdateDialog) => unreachable!(),
         }
         Ok(())
     })

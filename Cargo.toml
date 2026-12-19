@@ -1,6 +1,6 @@
 [package]
 name = "monadspace"
-version = "2026.1219.1550"
+version = "2026.1219.1620"
 edition = "2021"
 license = "MIT"
 description = "Cross-OS xmonad-style per-monitor workspaces, greedyView, scratchpad, layouts, auto-launch, and compact upward-expanding panel widget in Rust."

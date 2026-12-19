@@ -350,7 +350,12 @@ impl ConfigApp {
                         upd.latest_version
                     ),
                 );
-                ui.hyperlink_to("GitHub Release", &upd.release_url);
+                if ui.button(tr(l, "update_now")).clicked() {
+                    if let Ok(exe) = std::env::current_exe() {
+                        let _ = std::process::Command::new(exe).arg("update-dialog").spawn();
+                    }
+                }
+                ui.hyperlink_to(tr(l, "view_full_changelog"), &upd.release_url);
             });
         }
 
@@ -666,6 +671,197 @@ pub fn run_jump_gui() -> Result<()> {
         Box::new(move |cc| {
             theme.apply_to_egui(&cc.egui_ctx);
             Ok(Box::new(JumpApp::new(bridge)))
+        }),
+    )
+    .map_err(|e| anyhow::anyhow!("GUI error: {e}"))
+}
+
+// ---------------------------------------------------------------------------
+// Interactive Update Prompt Popup (with inline Changelog & 1-click self-update)
+// ---------------------------------------------------------------------------
+
+enum UpdateState {
+    Idle,
+    Running(std::sync::mpsc::Receiver<std::result::Result<(), String>>),
+    Done,
+    Failed(String),
+}
+
+struct UpdateDialogApp {
+    lang: Lang,
+    theme: OsTheme,
+    info: crate::updater::UpdateInfo,
+    state: UpdateState,
+}
+
+impl eframe::App for UpdateDialogApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let l = self.lang;
+        let fg = self.theme.fg.to_c32(255);
+        let accent = self.theme.accent.to_c32(255);
+        let on_accent = if self.theme.accent.luma() > 165.0 {
+            egui::Color32::from_rgb(20, 22, 26)
+        } else {
+            egui::Color32::WHITE
+        };
+
+        // Poll background installer if running
+        let mut next_state: Option<UpdateState> = None;
+        if let UpdateState::Running(ref rx) = self.state {
+            if let Ok(res) = rx.try_recv() {
+                next_state = Some(match res {
+                    Ok(()) => UpdateState::Done,
+                    Err(e) => UpdateState::Failed(e),
+                });
+            } else {
+                ctx.request_repaint_after(std::time::Duration::from_millis(120));
+            }
+        }
+        if let Some(ns) = next_state {
+            self.state = ns;
+        }
+
+        egui::TopBottomPanel::bottom("upd_footer").show(ctx, |ui| {
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                let busy = matches!(self.state, UpdateState::Running(_));
+                let done = matches!(self.state, UpdateState::Done);
+
+                if !done {
+                    let primary = egui::Button::new(
+                        egui::RichText::new(tr(l, "update_now"))
+                            .color(on_accent)
+                            .strong(),
+                    )
+                    .fill(accent);
+                    if ui.add_enabled(!busy, primary).clicked() {
+                        let (tx, rx) = std::sync::mpsc::channel();
+                        std::thread::spawn(move || {
+                            let r = crate::updater::run_self_update()
+                                .map(|_| ())
+                                .map_err(|e| e.to_string());
+                            let _ = tx.send(r);
+                        });
+                        self.state = UpdateState::Running(rx);
+                    }
+
+                    if ui.add_enabled(!busy, egui::Button::new(tr(l, "later"))).clicked() {
+                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                    }
+
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui
+                            .add_enabled(!busy, egui::Button::new(tr(l, "skip_version")))
+                            .clicked()
+                        {
+                            crate::updater::dismiss_version(&self.info.latest_version);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                    });
+                } else if ui.button(tr(l, "close")).clicked() {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                }
+            });
+            ui.add_space(4.0);
+        });
+
+        egui::CentralPanel::default().show(ctx, |ui| {
+            ui.add_space(4.0);
+            ui.heading(egui::RichText::new(tr(l, "update_prompt_title")).color(fg));
+            ui.add_space(4.0);
+            ui.horizontal(|ui| {
+                ui.label(
+                    egui::RichText::new(format!(
+                        "v{}  ->  v{}",
+                        self.info.current_version, self.info.latest_version
+                    ))
+                    .color(fg)
+                    .strong(),
+                );
+                ui.separator();
+                ui.hyperlink_to(
+                    egui::RichText::new(tr(l, "view_full_changelog"))
+                        .color(accent)
+                        .underline(),
+                    &self.info.release_url,
+                );
+            });
+            ui.add_space(6.0);
+            ui.label(tr(l, "update_prompt_ask"));
+            ui.add_space(8.0);
+
+            ui.label(egui::RichText::new(tr(l, "changelog")).color(fg).strong());
+            ui.add_space(4.0);
+            let avail_h = (ui.available_height() - 28.0).max(120.0);
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .min_scrolled_height(avail_h)
+                    .max_height(avail_h)
+                    .show(ui, |ui| {
+                        ui.set_min_width(ui.available_width());
+                        let notes = if self.info.changelog.trim().is_empty() {
+                            self.info.release_url.as_str()
+                        } else {
+                            self.info.changelog.as_str()
+                        };
+                        ui.label(notes);
+                    });
+            });
+
+            ui.add_space(6.0);
+            match &self.state {
+                UpdateState::Idle => {}
+                UpdateState::Running(_) => {
+                    ui.horizontal(|ui| {
+                        ui.spinner();
+                        ui.label(tr(l, "updating"));
+                    });
+                }
+                UpdateState::Done => {
+                    ui.colored_label(
+                        accent,
+                        egui::RichText::new(tr(l, "updated_ok")).color(accent).strong(),
+                    );
+                }
+                UpdateState::Failed(err) => {
+                    ui.colored_label(egui::Color32::from_rgb(220, 60, 60), err);
+                }
+            }
+        });
+    }
+}
+
+pub fn run_update_dialog() -> Result<()> {
+    let (maybe_info, _) = crate::updater::check_for_update(false);
+    let Some(info) = maybe_info else {
+        return Ok(());
+    };
+    let bridge = SyncBridge::new()?;
+    let cfg = bridge.get_config();
+    let theme = bridge.detect_theme(&cfg.ui_style);
+    let lang = Lang::detect();
+    let title = tr(lang, "update_prompt_title").to_string();
+    let mut vp = egui::ViewportBuilder::default()
+        .with_inner_size([560.0, 380.0])
+        .with_always_on_top();
+    if theme.is_transparent() {
+        vp = vp.with_transparent(true);
+    }
+    let opts = eframe::NativeOptions {
+        viewport: vp,
+        ..Default::default()
+    };
+    eframe::run_native(
+        &title,
+        opts,
+        Box::new(move |cc| {
+            theme.apply_to_egui(&cc.egui_ctx);
+            Ok(Box::new(UpdateDialogApp {
+                lang,
+                theme,
+                info,
+                state: UpdateState::Idle,
+            }))
         }),
     )
     .map_err(|e| anyhow::anyhow!("GUI error: {e}"))

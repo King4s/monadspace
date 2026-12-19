@@ -670,9 +670,24 @@ pub async fn run_daemon() -> Result<()> {
                 "[monadspace] Update available: v{} -> v{} ({})",
                 u.current_version, u.latest_version, u.release_url
             );
-            let mut g = upd_inner.lock().unwrap();
-            g.update_info = Some(u.clone());
-            g.state.update_available = Some(u.clone());
+            {
+                let mut g = upd_inner.lock().unwrap();
+                g.update_info = Some(u.clone());
+                g.state.update_available = Some(u.clone());
+            }
+            // Show interactive update popup with changelog unless user skipped this version
+            let has_gui = env::var("DISPLAY").map(|s| !s.is_empty()).unwrap_or(false)
+                || env::var("WAYLAND_DISPLAY").map(|s| !s.is_empty()).unwrap_or(false);
+            if has_gui && !crate::updater::is_version_dismissed(&u.latest_version) {
+                if let Ok(exe) = env::current_exe() {
+                    let _ = Command::new(exe)
+                        .arg("update-dialog")
+                        .stdin(Stdio::null())
+                        .stdout(Stdio::null())
+                        .stderr(Stdio::null())
+                        .spawn();
+                }
+            }
         } else if !latest.is_empty() {
             println!(
                 "[monadspace] Up to date (v{}, latest on GitHub: v{})",

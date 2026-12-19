@@ -208,19 +208,14 @@ PlasmoidItem {
             }
         }
 
-        // Update available banner (shown only when a newer GitHub release is detected)
+        // Update available banner (opens interactive Update Popup with changelog)
         PlasmaComponents.Button {
             visible: Boolean(root.stateObj.update_available && root.stateObj.update_available.latest_version)
             Layout.fillWidth: true
             highlighted: true
             text: "⬆ " + root.t("update_available", "Update available") + ": v" +
                   ((root.stateObj.update_available && root.stateObj.update_available.latest_version) || "")
-            onClicked: {
-                var url = root.stateObj.update_available && root.stateObj.update_available.release_url;
-                if (url) {
-                    Qt.openUrlExternally(url);
-                }
-            }
+            onClicked: root.runAction("update-dialog")
         }
 
         // Per-monitor workspace selectors

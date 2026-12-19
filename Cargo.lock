@@ -1544,7 +1544,7 @@ dependencies = [
 
 [[package]]
 name = "monadspace"
-version = "2026.1219.1550"
+version = "2026.1219.1620"
 dependencies = [
  "anyhow",
  "clap",
