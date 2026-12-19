@@ -109,6 +109,7 @@ struct KdeGlobalsData {
     window_fg: Option<Rgb>,
     view_bg: Option<Rgb>,
     button_bg: Option<Rgb>,
+    #[cfg_attr(target_os = "windows", allow(dead_code))]
     accent: Option<Rgb>,
 }
 
@@ -307,6 +308,94 @@ pub fn request_kwin_blur_behind(window_title: &str) {
 #[cfg(not(target_os = "linux"))]
 pub fn request_kwin_blur_behind(_window_title: &str) {}
 
+/// Applies native Windows 11 DWM chrome (dark/light titlebar, native rounded corners,
+/// and Mica/Acrylic translucent backdrop when `Glass` is active) to an open window.
+#[cfg(target_os = "windows")]
+pub fn apply_windows_dwm_chrome(window_title: &str, theme: &OsTheme, is_transient: bool) {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::Graphics::Dwm::{
+        DwmExtendFrameIntoClientArea, DwmSetWindowAttribute, DWMWA_SYSTEMBACKDROP_TYPE,
+        DWMWA_USE_IMMERSIVE_DARK_MODE, DWMWA_WINDOW_CORNER_PREFERENCE, DWMWCP_DONOTROUND,
+        DWMWCP_ROUND,
+    };
+    use windows_sys::Win32::UI::Controls::MARGINS;
+    use windows_sys::Win32::UI::WindowsAndMessaging::FindWindowW;
+
+    let title = window_title.to_string();
+    let is_dark = theme.color_scheme == ColorScheme::Dark;
+    let tier = theme.surface_tier;
+
+    std::thread::spawn(move || {
+        let wide: Vec<u16> = OsStr::new(&title).encode_wide().chain(std::iter::once(0)).collect();
+        // Wait briefly for winit/eframe to create the Win32 HWND
+        let mut hwnd = std::ptr::null_mut();
+        for _ in 0..30 {
+            hwnd = unsafe { FindWindowW(std::ptr::null(), wide.as_ptr()) };
+            if !hwnd.is_null() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(35));
+        }
+        if hwnd.is_null() {
+            return;
+        }
+        unsafe {
+            // 1. Immersive Dark/Light titlebar (Windows 10 20H1+ & Windows 11)
+            let dark_val: i32 = if is_dark { 1 } else { 0 };
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_USE_IMMERSIVE_DARK_MODE as u32,
+                &dark_val as *const i32 as *const _,
+                std::mem::size_of::<i32>() as u32,
+            );
+
+            // 2. Native Windows 11 rounded corners (or sharp corners in Minimal tier)
+            let corner: i32 = if tier == SurfaceTier::Minimal {
+                DWMWCP_DONOTROUND
+            } else {
+                DWMWCP_ROUND
+            };
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_WINDOW_CORNER_PREFERENCE as u32,
+                &corner as *const i32 as *const _,
+                std::mem::size_of::<i32>() as u32,
+            );
+
+            // 3. Windows 11 22H2+ native Mica (2) / Acrylic (3) backdrop when transparency is on
+            let backdrop: i32 = match tier {
+                SurfaceTier::Glass => {
+                    if is_transient {
+                        3 // DWMSBT_TRANSIENTWINDOW (Acrylic)
+                    } else {
+                        2 // DWMSBT_MAINWINDOW (Mica)
+                    }
+                }
+                _ => 1, // DWMSBT_NONE
+            };
+            if tier == SurfaceTier::Glass {
+                let margins = MARGINS {
+                    cxLeftWidth: -1,
+                    cxRightWidth: -1,
+                    cyTopHeight: -1,
+                    cyBottomHeight: -1,
+                };
+                let _ = DwmExtendFrameIntoClientArea(hwnd, &margins);
+            }
+            let _ = DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_SYSTEMBACKDROP_TYPE as u32,
+                &backdrop as *const i32 as *const _,
+                std::mem::size_of::<i32>() as u32,
+            );
+        }
+    });
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn apply_windows_dwm_chrome(_window_title: &str, _theme: &OsTheme, _is_transient: bool) {}
+
 #[cfg(target_os = "windows")]
 fn read_windows_registry_dword(subkey: &str, value_name: &str) -> Option<u32> {
     use std::ffi::OsStr;
@@ -342,11 +431,91 @@ fn read_windows_registry_dword(subkey: &str, value_name: &str) -> Option<u32> {
 }
 
 #[cfg(target_os = "windows")]
+fn read_windows_registry_bytes(subkey: &str, value_name: &str) -> Option<Vec<u8>> {
+    use std::ffi::OsStr;
+    use std::os::windows::ffi::OsStrExt;
+    use windows_sys::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_CURRENT_USER, KEY_READ,
+    };
+    let sub: Vec<u16> = OsStr::new(subkey).encode_wide().chain(std::iter::once(0)).collect();
+    let val: Vec<u16> = OsStr::new(value_name).encode_wide().chain(std::iter::once(0)).collect();
+    let mut hkey: HKEY = std::ptr::null_mut();
+    unsafe {
+        if RegOpenKeyExW(HKEY_CURRENT_USER, sub.as_ptr(), 0, KEY_READ, &mut hkey) != 0 {
+            return None;
+        }
+        let mut size: u32 = 0;
+        let mut reg_type: u32 = 0;
+        if RegQueryValueExW(
+            hkey,
+            val.as_ptr(),
+            std::ptr::null_mut(),
+            &mut reg_type,
+            std::ptr::null_mut(),
+            &mut size,
+        ) != 0
+            || size == 0
+        {
+            RegCloseKey(hkey);
+            return None;
+        }
+        let mut buf = vec![0u8; size as usize];
+        let res = RegQueryValueExW(
+            hkey,
+            val.as_ptr(),
+            std::ptr::null_mut(),
+            &mut reg_type,
+            buf.as_mut_ptr(),
+            &mut size,
+        );
+        RegCloseKey(hkey);
+        if res == 0 {
+            Some(buf)
+        } else {
+            None
+        }
+    }
+}
+
+#[cfg(target_os = "windows")]
+fn read_windows_accent_for_scheme(scheme: ColorScheme) -> Option<Rgb> {
+    // Prefer Windows 11 Explorer\Accent\AccentPalette (8x RGBA slots matching WinUI 3):
+    //   Slot 1 (AccentLight2, e.g. #4CC2FF) for Dark Mode,
+    //   Slot 4 (AccentDark1, e.g. #0067C0) for Light Mode.
+    if let Some(bytes) = read_windows_registry_bytes(
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\Accent",
+        "AccentPalette",
+    ) {
+        if bytes.len() >= 20 {
+            let slot = match scheme {
+                ColorScheme::Light => 4,
+                ColorScheme::Dark => 1,
+            };
+            let o = slot * 4;
+            return Some(Rgb::new(bytes[o], bytes[o + 1], bytes[o + 2]));
+        }
+    }
+    read_windows_registry_dword(r"Software\Microsoft\Windows\DWM", "AccentColor")
+        .map(|abgr| Rgb::new((abgr & 0xFF) as u8, ((abgr >> 8) & 0xFF) as u8, ((abgr >> 16) & 0xFF) as u8))
+        .or_else(|| {
+            read_windows_registry_dword(r"Software\Microsoft\Windows\DWM", "ColorizationColor").map(|argb| {
+                Rgb::new(((argb >> 16) & 0xFF) as u8, ((argb >> 8) & 0xFF) as u8, (argb & 0xFF) as u8)
+            })
+        })
+}
+
+#[cfg(target_os = "windows")]
 fn detect_windows_theme() -> (Option<ColorScheme>, Option<Rgb>, bool, bool) {
     let light = read_windows_registry_dword(
         r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
         "AppsUseLightTheme",
-    );
+    )
+    .or_else(|| {
+        read_windows_registry_dword(
+            r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+            "SystemUsesLightTheme",
+        )
+    });
     let scheme = light.map(|v| if v == 0 { ColorScheme::Dark } else { ColorScheme::Light });
 
     let transparency = read_windows_registry_dword(
@@ -356,10 +525,7 @@ fn detect_windows_theme() -> (Option<ColorScheme>, Option<Rgb>, bool, bool) {
     .map(|v| v != 0)
     .unwrap_or(true);
 
-    // DWM AccentColor is stored as ABGR DWORD (0xAABBGGRR)
-    let accent = read_windows_registry_dword(r"Software\Microsoft\Windows\DWM", "AccentColor")
-        .map(|abgr| Rgb::new((abgr & 0xFF) as u8, ((abgr >> 8) & 0xFF) as u8, ((abgr >> 16) & 0xFF) as u8));
-
+    let accent = read_windows_accent_for_scheme(scheme.unwrap_or(ColorScheme::Dark));
     (scheme, accent, true, transparency)
 }
 
@@ -371,7 +537,25 @@ fn detect_macos_theme() -> (Option<ColorScheme>, Option<Rgb>, bool, bool) {
         .map(|o| String::from_utf8_lossy(&o.stdout).trim().eq_ignore_ascii_case("Dark"))
         .unwrap_or(false);
     let scheme = Some(if dark { ColorScheme::Dark } else { ColorScheme::Light });
-    (scheme, Some(Rgb::new(0, 122, 255)), true, true)
+
+    let accent = Command::new("defaults")
+        .args(["read", "-g", "AppleAccentColor"])
+        .output()
+        .ok()
+        .and_then(|o| String::from_utf8_lossy(&o.stdout).trim().parse::<i32>().ok())
+        .map(|code| match code {
+            -1 => Rgb::new(142, 142, 147), // Graphite
+            0 => Rgb::new(255, 69, 58),    // Red
+            1 => Rgb::new(255, 159, 10),   // Orange
+            2 => Rgb::new(255, 214, 10),   // Yellow
+            3 => Rgb::new(48, 209, 88),    // Green
+            5 => Rgb::new(191, 90, 242),   // Purple
+            6 => Rgb::new(255, 55, 95),    // Pink
+            _ => Rgb::new(10, 132, 255),   // Blue
+        })
+        .unwrap_or_else(|| if dark { Rgb::new(10, 132, 255) } else { Rgb::new(0, 122, 255) });
+
+    (scheme, Some(accent), true, true)
 }
 
 impl OsTheme {
@@ -477,32 +661,58 @@ impl OsTheme {
         };
 
         let default_accent = Rgb::new(61, 174, 233);
+        #[cfg(target_os = "windows")]
+        let accent = read_windows_accent_for_scheme(color_scheme)
+            .or(portal_accent)
+            .unwrap_or(default_accent);
+        #[cfg(not(target_os = "windows"))]
         let accent = portal_accent.or(kde.accent).unwrap_or(default_accent);
+
+        #[cfg(target_os = "windows")]
+        let (default_light, default_dark) = (
+            // Windows 11 Fluent Light surfaces
+            (Rgb::new(243, 243, 243), Rgb::new(251, 251, 251), Rgb::new(255, 255, 255), Rgb::new(26, 26, 26)),
+            // Windows 11 Fluent Dark surfaces
+            (Rgb::new(32, 32, 32), Rgb::new(39, 39, 39), Rgb::new(45, 45, 45), Rgb::new(255, 255, 255)),
+        );
+        #[cfg(target_os = "macos")]
+        let (default_light, default_dark) = (
+            (Rgb::new(246, 246, 246), Rgb::new(255, 255, 255), Rgb::new(255, 255, 255), Rgb::new(28, 28, 30)),
+            (Rgb::new(30, 30, 30), Rgb::new(38, 38, 40), Rgb::new(48, 48, 52), Rgb::new(245, 245, 247)),
+        );
+        #[cfg(target_os = "linux")]
+        let (default_light, default_dark) = (
+            (Rgb::new(239, 240, 241), Rgb::new(252, 252, 252), Rgb::new(247, 248, 249), Rgb::new(35, 38, 41)),
+            (Rgb::new(30, 33, 38), Rgb::new(22, 25, 30), Rgb::new(43, 48, 56), Rgb::new(235, 238, 242)),
+        );
 
         let (window_bg, panel_bg, widget_bg, fg, muted_fg, border) = match color_scheme {
             ColorScheme::Light => {
-                let w_bg = kde.window_bg.unwrap_or(Rgb::new(239, 240, 241));
-                let p_bg = kde.view_bg.unwrap_or(Rgb::new(252, 252, 252));
-                let btn_bg = kde.button_bg.unwrap_or(Rgb::new(247, 248, 249));
-                let fg_c = kde.window_fg.unwrap_or(Rgb::new(35, 38, 41));
+                let w_bg = kde.window_bg.unwrap_or(default_light.0);
+                let p_bg = kde.view_bg.unwrap_or(default_light.1);
+                let btn_bg = kde.button_bg.unwrap_or(default_light.2);
+                let fg_c = kde.window_fg.unwrap_or(default_light.3);
                 let muted = fg_c.blend(w_bg, 0.45);
-                let brd = w_bg.blend(fg_c, 0.22);
+                let brd = w_bg.blend(fg_c, 0.18);
                 (w_bg, p_bg, btn_bg, fg_c, muted, brd)
             }
             ColorScheme::Dark => {
-                let w_bg = kde.window_bg.unwrap_or(Rgb::new(30, 33, 38));
-                let p_bg = kde.view_bg.unwrap_or(Rgb::new(22, 25, 30));
-                let btn_bg = kde.button_bg.unwrap_or(Rgb::new(43, 48, 56));
-                let fg_c = kde.window_fg.unwrap_or(Rgb::new(235, 238, 242));
-                let muted = fg_c.blend(w_bg, 0.42);
-                let brd = w_bg.blend(fg_c, 0.20);
+                let w_bg = kde.window_bg.unwrap_or(default_dark.0);
+                let p_bg = kde.view_bg.unwrap_or(default_dark.1);
+                let btn_bg = kde.button_bg.unwrap_or(default_dark.2);
+                let fg_c = kde.window_fg.unwrap_or(default_dark.3);
+                let muted = fg_c.blend(w_bg, 0.38);
+                let brd = w_bg.blend(fg_c, 0.16);
                 (w_bg, p_bg, btn_bg, fg_c, muted, brd)
             }
         };
 
         let (corner_radius, surface_alpha) = match surface_tier {
+            #[cfg(target_os = "windows")]
+            SurfaceTier::Glass => (8.0, 212),
+            #[cfg(not(target_os = "windows"))]
             SurfaceTier::Glass => (10.0, 218),
-            SurfaceTier::Native => (6.0, 255),
+            SurfaceTier::Native => (8.0, 255),
             SurfaceTier::Minimal => (2.0, 255),
         };
 
@@ -560,6 +770,23 @@ impl OsTheme {
     }
 
     pub fn apply_to_egui(&self, ctx: &egui::Context) {
+        // Prefer native OS UI font when available (Segoe UI on Windows 10/11, Noto/Inter on Linux)
+        #[cfg(target_os = "windows")]
+        {
+            if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\segoeui.ttf") {
+                let mut fonts = egui::FontDefinitions::default();
+                fonts
+                    .font_data
+                    .insert("segoe_ui".to_owned(), egui::FontData::from_owned(bytes).into());
+                fonts
+                    .families
+                    .entry(egui::FontFamily::Proportional)
+                    .or_default()
+                    .insert(0, "segoe_ui".to_owned());
+                ctx.set_fonts(fonts);
+            }
+        }
+
         let mut visuals = match self.color_scheme {
             ColorScheme::Light => Visuals::light(),
             ColorScheme::Dark => Visuals::dark(),

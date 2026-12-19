@@ -165,6 +165,14 @@ impl ConfigApp {
 }
 
 impl eframe::App for ConfigApp {
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        if self.theme.is_transparent() {
+            [0.0, 0.0, 0.0, 0.0]
+        } else {
+            visuals.window_fill().to_normalized_gamma_f32()
+        }
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let l = self.lang;
         egui::TopBottomPanel::top("top").show(ctx, |ui| {
@@ -871,6 +879,14 @@ impl JumpApp {
 }
 
 impl eframe::App for JumpApp {
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        if self.theme.is_transparent() {
+            [0.0, 0.0, 0.0, 0.0]
+        } else {
+            visuals.window_fill().to_normalized_gamma_f32()
+        }
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let l = self.lang;
         let is_dark = self.theme.color_scheme == crate::theme::ColorScheme::Dark;
@@ -1221,6 +1237,7 @@ pub fn run_config_gui() -> Result<()> {
         vp = vp.with_transparent(true);
         crate::theme::request_kwin_blur_behind(&title);
     }
+    crate::theme::apply_windows_dwm_chrome(&title, &theme, false);
     let opts = eframe::NativeOptions {
         viewport: vp,
         ..Default::default()
@@ -1250,6 +1267,7 @@ pub fn run_jump_gui() -> Result<()> {
         vp = vp.with_transparent(true);
         crate::theme::request_kwin_blur_behind(&title);
     }
+    crate::theme::apply_windows_dwm_chrome(&title, &theme, true);
     let opts = eframe::NativeOptions {
         viewport: vp,
         ..Default::default()
@@ -1284,6 +1302,14 @@ struct UpdateDialogApp {
 }
 
 impl eframe::App for UpdateDialogApp {
+    fn clear_color(&self, visuals: &egui::Visuals) -> [f32; 4] {
+        if self.theme.is_transparent() {
+            [0.0, 0.0, 0.0, 0.0]
+        } else {
+            visuals.window_fill().to_normalized_gamma_f32()
+        }
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let l = self.lang;
         let fg = self.theme.fg.to_c32(255);
@@ -1434,6 +1460,7 @@ pub fn run_update_dialog() -> Result<()> {
         vp = vp.with_transparent(true);
         crate::theme::request_kwin_blur_behind(&title);
     }
+    crate::theme::apply_windows_dwm_chrome(&title, &theme, true);
     let opts = eframe::NativeOptions {
         viewport: vp,
         ..Default::default()
