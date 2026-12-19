@@ -528,56 +528,389 @@ impl ConfigApp {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum JumpCategory {
+    Windows,
+    Workspaces,
+    Actions,
+}
+
+#[derive(Debug, Clone)]
+enum JumpGlyph {
+    Monogram(char, egui::Color32),
+    WorkspaceLayout(String),
+    ActionScratchpad,
+    ActionSwap,
+    ActionLayout,
+}
+
+#[derive(Debug, Clone)]
+struct JumpEntry {
+    category: JumpCategory,
+    glyph: JumpGlyph,
+    title: String,
+    subtitle: String,
+    /// Optional status dot: Some(true) = visible (green), Some(false) = hidden (muted)
+    visible_dot: Option<bool>,
+    /// Right-aligned soft metadata pill (e.g. "S1 · W2" or "tall")
+    meta_pill: String,
+    /// Right-aligned keycap badge (e.g. "1", "Alt+S")
+    keycap: String,
+    search_blob: String,
+    payload: Value,
+}
+
 struct JumpApp {
     lang: Lang,
+    theme: OsTheme,
     bridge: SyncBridge,
     query: String,
-    entries: Vec<(String, Value)>,
+    entries: Vec<JumpEntry>,
     selected: usize,
 }
 
+fn app_monogram_color(name: &str) -> egui::Color32 {
+    const PALETTE: [egui::Color32; 6] = [
+        egui::Color32::from_rgb(56, 189, 248), // sky
+        egui::Color32::from_rgb(129, 140, 248), // indigo
+        egui::Color32::from_rgb(52, 211, 153), // emerald
+        egui::Color32::from_rgb(251, 146, 60), // orange
+        egui::Color32::from_rgb(244, 114, 182), // pink
+        egui::Color32::from_rgb(167, 139, 250), // violet
+    ];
+    let hash: usize = name
+        .to_lowercase()
+        .bytes()
+        .enumerate()
+        .fold(0usize, |acc, (i, b)| acc.wrapping_mul(37).wrapping_add((b as usize) ^ (i * 17)));
+    PALETTE[hash % PALETTE.len()]
+}
+
+fn clean_app_display(cls: &str, caption: &str) -> (String, String) {
+    let raw_app = cls
+        .rsplit('.')
+        .next()
+        .unwrap_or(cls)
+        .trim_end_matches(".exe")
+        .trim();
+    let app_title = if raw_app.is_empty() {
+        caption.trim().to_string()
+    } else {
+        let mut chs = raw_app.chars();
+        match chs.next() {
+            Some(first) => format!("{}{}", first.to_uppercase(), chs.as_str()),
+            None => String::new(),
+        }
+    };
+    let cap = caption.trim();
+    if cap.is_empty() || cap.eq_ignore_ascii_case(&app_title) || cap.eq_ignore_ascii_case(raw_app) {
+        (app_title, String::new())
+    } else {
+        (app_title, cap.to_string())
+    }
+}
+
 impl JumpApp {
-    fn new(bridge: SyncBridge) -> Self {
+    fn new(bridge: SyncBridge, theme: OsTheme) -> Self {
         let lang = Lang::detect();
         let state = bridge.get_state();
         let mut entries = Vec::new();
+
         for w in &state.windows {
-            let vis = if w.minimized { tr(lang, "hidden") } else { tr(lang, "visible") };
-            entries.push((
-                format!("[S{} WS {} · {}] {} — {}", w.screen + 1, w.ws, vis, w.resource_class, w.caption),
-                json!({"action": "focus_window", "id": w.id}),
-            ));
+            let (title, subtitle) = clean_app_display(&w.resource_class, &w.caption);
+            let initial = title
+                .chars()
+                .find(|c| c.is_alphanumeric())
+                .unwrap_or('W')
+                .to_ascii_uppercase();
+            let col = app_monogram_color(&w.resource_class);
+            let pill = format!("S{} · W{}", w.screen + 1, w.ws);
+            let search_blob = format!("{} {} {} {}", title, subtitle, w.resource_class, pill).to_lowercase();
+            entries.push(JumpEntry {
+                category: JumpCategory::Windows,
+                glyph: JumpGlyph::Monogram(initial, col),
+                title,
+                subtitle,
+                visible_dot: Some(!w.minimized),
+                meta_pill: pill,
+                keycap: String::new(),
+                search_blob,
+                payload: json!({"action": "focus_window", "id": w.id, "winId": w.id}),
+            });
         }
+
         for ws in &state.workspaces {
-            entries.push((
-                format!("[{} {}] {} ({})", tr(lang, "workspace"), ws.id, ws.name, ws.layout),
-                json!({"action": "switch", "screen": state.focused_screen, "ws": ws.id}),
-            ));
+            let search_blob = format!("workspace {} {} {}", ws.id, ws.name, ws.layout).to_lowercase();
+            entries.push(JumpEntry {
+                category: JumpCategory::Workspaces,
+                glyph: JumpGlyph::WorkspaceLayout(ws.layout.clone()),
+                title: ws.name.clone(),
+                subtitle: String::new(),
+                visible_dot: None,
+                meta_pill: ws.layout.clone(),
+                keycap: ws.id.to_string(),
+                search_blob,
+                payload: json!({"action": "switch", "screen": state.focused_screen, "ws": ws.id}),
+            });
         }
-        entries.push((format!("[Action] {}", tr(lang, "scratchpad")), json!({"action": "toggle_scratchpad"})));
-        entries.push((format!("[Action] {}", tr(lang, "swap_screens")), json!({"action": "swap_screens"})));
-        entries.push((format!("[Action] {}", tr(lang, "cycle_layout")), json!({"action": "cycle_layout"})));
+
+        let sp_lbl = tr(lang, "scratchpad").to_string();
+        entries.push(JumpEntry {
+            category: JumpCategory::Actions,
+            glyph: JumpGlyph::ActionScratchpad,
+            search_blob: format!("action scratchpad {}", sp_lbl).to_lowercase(),
+            title: sp_lbl,
+            subtitle: String::new(),
+            visible_dot: None,
+            meta_pill: String::new(),
+            keycap: "Alt+T".into(),
+            payload: json!({"action": "toggle_scratchpad"}),
+        });
+
+        let sw_lbl = tr(lang, "swap_screens").to_string();
+        entries.push(JumpEntry {
+            category: JumpCategory::Actions,
+            glyph: JumpGlyph::ActionSwap,
+            search_blob: format!("action swap screens {}", sw_lbl).to_lowercase(),
+            title: sw_lbl,
+            subtitle: String::new(),
+            visible_dot: None,
+            meta_pill: String::new(),
+            keycap: "Alt+S".into(),
+            payload: json!({"action": "swap_screens"}),
+        });
+
+        let ly_lbl = tr(lang, "cycle_layout").to_string();
+        entries.push(JumpEntry {
+            category: JumpCategory::Actions,
+            glyph: JumpGlyph::ActionLayout,
+            search_blob: format!("action cycle layout {}", ly_lbl).to_lowercase(),
+            title: ly_lbl,
+            subtitle: String::new(),
+            visible_dot: None,
+            meta_pill: String::new(),
+            keycap: "Alt+Space".into(),
+            payload: json!({"action": "cycle_layout"}),
+        });
 
         Self {
             lang,
+            theme,
             bridge,
             query: String::new(),
             entries,
             selected: 0,
         }
     }
+
+    fn paint_search_icon(painter: &egui::Painter, center: egui::Pos2, color: egui::Color32) {
+        let r = 6.0;
+        let circle_c = egui::pos2(center.x - 1.5, center.y - 1.5);
+        painter.circle_stroke(circle_c, r, egui::Stroke::new(1.7_f32, color));
+        painter.line_segment(
+            [
+                egui::pos2(circle_c.x + r * 0.72, circle_c.y + r * 0.72),
+                egui::pos2(center.x + 7.0, center.y + 7.0),
+            ],
+            egui::Stroke::new(1.9_f32, color),
+        );
+    }
+
+    fn paint_row_glyph(
+        painter: &egui::Painter,
+        rect: egui::Rect,
+        glyph: &JumpGlyph,
+        accent: egui::Color32,
+        fg: egui::Color32,
+        is_dark: bool,
+    ) {
+        let subtle_bg = if is_dark {
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 16)
+        } else {
+            egui::Color32::from_rgba_unmultiplied(0, 0, 0, 14)
+        };
+
+        match glyph {
+            JumpGlyph::Monogram(ch, col) => {
+                let tint = egui::Color32::from_rgba_unmultiplied(
+                    col.r(),
+                    col.g(),
+                    col.b(),
+                    if is_dark { 64 } else { 52 },
+                );
+                let stroke_c = egui::Color32::from_rgba_unmultiplied(col.r(), col.g(), col.b(), 145);
+                painter.rect(
+                    rect,
+                    egui::CornerRadius::same(6),
+                    tint,
+                    egui::Stroke::new(1.0_f32, stroke_c),
+                    egui::StrokeKind::Inside,
+                );
+                let txt_c = if is_dark { egui::Color32::WHITE } else { fg };
+                painter.text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    ch.to_string(),
+                    egui::FontId::proportional(13.0),
+                    txt_c,
+                );
+            }
+            JumpGlyph::WorkspaceLayout(layout) => {
+                painter.rect_filled(rect, egui::CornerRadius::same(6), subtle_bg);
+                let inner = rect.shrink(5.5);
+                let stroke = egui::Stroke::new(1.2_f32, accent);
+                match layout.as_str() {
+                    "monocle" => {
+                        painter.rect_filled(
+                            inner,
+                            egui::CornerRadius::same(2),
+                            egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 65),
+                        );
+                        painter.rect_stroke(inner, egui::CornerRadius::same(2), stroke, egui::StrokeKind::Inside);
+                    }
+                    "floating" => {
+                        let back = egui::Rect::from_min_max(
+                            inner.min,
+                            egui::pos2(inner.max.x - 3.5, inner.max.y - 3.5),
+                        );
+                        let front = egui::Rect::from_min_max(
+                            egui::pos2(inner.min.x + 3.5, inner.min.y + 3.5),
+                            inner.max,
+                        );
+                        painter.rect_stroke(back, egui::CornerRadius::same(2), stroke, egui::StrokeKind::Inside);
+                        painter.rect_filled(
+                            front,
+                            egui::CornerRadius::same(2),
+                            egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 95),
+                        );
+                    }
+                    _ => {
+                        // Tall master + 2 stack panes
+                        let mid_x = inner.min.x + inner.width() * 0.52;
+                        let mid_y = inner.center().y;
+                        let left = egui::Rect::from_min_max(inner.min, egui::pos2(mid_x - 1.0, inner.max.y));
+                        let tr = egui::Rect::from_min_max(
+                            egui::pos2(mid_x + 1.0, inner.min.y),
+                            egui::pos2(inner.max.x, mid_y - 1.0),
+                        );
+                        let br = egui::Rect::from_min_max(
+                            egui::pos2(mid_x + 1.0, mid_y + 1.0),
+                            inner.max,
+                        );
+                        let dim = egui::Color32::from_rgba_unmultiplied(fg.r(), fg.g(), fg.b(), 150);
+                        painter.rect_filled(left, egui::CornerRadius::same(1), accent);
+                        painter.rect_filled(tr, egui::CornerRadius::same(1), dim);
+                        painter.rect_filled(br, egui::CornerRadius::same(1), dim);
+                    }
+                }
+            }
+            JumpGlyph::ActionScratchpad => {
+                painter.rect_filled(rect, egui::CornerRadius::same(6), subtle_bg);
+                painter.text(
+                    rect.center(),
+                    egui::Align2::CENTER_CENTER,
+                    ">_",
+                    egui::FontId::monospace(11.0),
+                    accent,
+                );
+            }
+            JumpGlyph::ActionSwap => {
+                painter.rect_filled(rect, egui::CornerRadius::same(6), subtle_bg);
+                let c = rect.center();
+                let st = egui::Stroke::new(1.4_f32, accent);
+                painter.line_segment([egui::pos2(c.x - 5.5, c.y - 2.5), egui::pos2(c.x + 5.5, c.y - 2.5)], st);
+                painter.line_segment([egui::pos2(c.x + 2.5, c.y - 5.0), egui::pos2(c.x + 5.5, c.y - 2.5)], st);
+                painter.line_segment([egui::pos2(c.x - 5.5, c.y + 2.5), egui::pos2(c.x + 5.5, c.y + 2.5)], st);
+                painter.line_segment([egui::pos2(c.x - 2.5, c.y + 5.0), egui::pos2(c.x - 5.5, c.y + 2.5)], st);
+            }
+            JumpGlyph::ActionLayout => {
+                painter.rect_filled(rect, egui::CornerRadius::same(6), subtle_bg);
+                let inner = rect.shrink(6.0);
+                let c = inner.center();
+                let s = egui::Color32::from_rgba_unmultiplied(accent.r(), accent.g(), accent.b(), 210);
+                for (rx, ry) in [(inner.min.x, inner.min.y), (c.x + 1.0, inner.min.y), (inner.min.x, c.y + 1.0), (c.x + 1.0, c.y + 1.0)] {
+                    let cell = egui::Rect::from_min_size(egui::pos2(rx, ry), egui::vec2(inner.width() * 0.42, inner.height() * 0.42));
+                    painter.rect_filled(cell, egui::CornerRadius::same(1), s);
+                }
+            }
+        }
+    }
+
+    fn paint_pill(
+        painter: &egui::Painter,
+        right_x: f32,
+        center_y: f32,
+        text: &str,
+        bg: egui::Color32,
+        border: egui::Color32,
+        txt_col: egui::Color32,
+    ) -> f32 {
+        let galley = painter.layout_no_wrap(
+            text.to_string(),
+            egui::FontId::proportional(11.0),
+            txt_col,
+        );
+        let pad_x = 7.0;
+        let w = galley.size().x + pad_x * 2.0;
+        let h = 20.0;
+        let rect = egui::Rect::from_min_size(egui::pos2(right_x - w, center_y - h * 0.5), egui::vec2(w, h));
+        painter.rect(
+            rect,
+            egui::CornerRadius::same(5),
+            bg,
+            egui::Stroke::new(1.0_f32, border),
+            egui::StrokeKind::Inside,
+        );
+        painter.galley(
+            egui::pos2(rect.min.x + pad_x, center_y - galley.size().y * 0.5),
+            galley,
+            txt_col,
+        );
+        rect.min.x - 6.0
+    }
 }
 
 impl eframe::App for JumpApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         let l = self.lang;
+        let is_dark = self.theme.color_scheme == crate::theme::ColorScheme::Dark;
+        let fg = self.theme.fg.to_c32(255);
+        let muted = self.theme.muted_fg.to_c32(255);
+        let accent = self.theme.accent_accessible();
+        let hairline = if is_dark {
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 22)
+        } else {
+            egui::Color32::from_rgba_unmultiplied(0, 0, 0, 24)
+        };
+        let pill_bg = if is_dark {
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 20)
+        } else {
+            egui::Color32::from_rgba_unmultiplied(0, 0, 0, 14)
+        };
+        let pill_border = if is_dark {
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 34)
+        } else {
+            egui::Color32::from_rgba_unmultiplied(0, 0, 0, 32)
+        };
+        let pill_fg = if is_dark {
+            egui::Color32::from_rgb(206, 214, 224)
+        } else {
+            egui::Color32::from_rgb(66, 74, 86)
+        };
+        let keycap_bg = if is_dark {
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 28)
+        } else {
+            egui::Color32::from_rgba_unmultiplied(255, 255, 255, 240)
+        };
+
         let q = self.query.trim().to_lowercase();
-        let filtered: Vec<(String, Value)> = self
+        let filtered: Vec<JumpEntry> = self
             .entries
             .iter()
-            .filter(|(label, _)| q.is_empty() || label.to_lowercase().contains(&q))
+            .filter(|e| q.is_empty() || e.search_blob.contains(&q))
             .cloned()
             .collect();
+
         if self.selected >= filtered.len() {
             self.selected = 0;
         }
@@ -593,35 +926,286 @@ impl eframe::App for JumpApp {
             self.selected = (self.selected + filtered.len() - 1) % filtered.len();
         }
         if ctx.input(|i| i.key_pressed(egui::Key::Enter)) {
-            if let Some((_, payload)) = filtered.get(self.selected) {
-                self.bridge.send_cmd(payload.clone());
+            if let Some(entry) = filtered.get(self.selected) {
+                self.bridge.send_cmd(entry.payload.clone());
             }
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             return;
         }
 
-        egui::CentralPanel::default().show(ctx, |ui| {
-            let resp = ui.add(
-                egui::TextEdit::singleline(&mut self.query)
-                    .desired_width(f32::INFINITY)
-                    .margin(egui::Margin::symmetric(10, 7))
-                    .hint_text(tr(l, "search_placeholder")),
-            );
-            resp.request_focus();
-            ui.add_space(4.0);
-            ui.separator();
-            ui.add_space(2.0);
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                ui.with_layout(egui::Layout::top_down_justified(egui::Align::LEFT), |ui| {
-                    for (i, (label, payload)) in filtered.iter().enumerate() {
-                        if ui.selectable_label(i == self.selected, label).clicked() {
-                            self.bridge.send_cmd(payload.clone());
-                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        let panel_frame = egui::Frame::NONE
+            .fill(self.theme.window_bg.to_c32(self.theme.surface_alpha));
+
+        // Slim Footer Bar
+        egui::TopBottomPanel::bottom("jump_footer")
+            .frame(
+                egui::Frame::NONE
+                    .fill(self.theme.panel_bg.to_c32(if self.theme.is_transparent() { 215 } else { 255 }))
+                    .inner_margin(egui::Margin::symmetric(16, 8)),
+            )
+            .show(ctx, |ui| {
+                let top_y = ui.max_rect().min.y - 8.0;
+                ui.painter().line_segment(
+                    [egui::pos2(0.0, top_y), egui::pos2(ui.ctx().screen_rect().max.x, top_y)],
+                    egui::Stroke::new(1.0_f32, hairline),
+                );
+                ui.horizontal(|ui| {
+                    ui.label(
+                        egui::RichText::new(format!("{} results", filtered.len()))
+                            .size(11.0)
+                            .color(muted),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        for (hint, key) in [("Close", "Esc"), ("Open", "Enter"), ("Navigate", "Up/Down")] {
+                            ui.label(egui::RichText::new(hint).size(11.0).color(muted));
+                            egui::Frame::NONE
+                                .fill(keycap_bg)
+                                .stroke(egui::Stroke::new(1.0_f32, pill_border))
+                                .corner_radius(egui::CornerRadius::same(4))
+                                .inner_margin(egui::Margin::symmetric(5, 1))
+                                .show(ui, |ui| {
+                                    ui.label(egui::RichText::new(key).size(10.5).color(fg));
+                                });
+                            ui.add_space(6.0);
                         }
-                    }
+                    });
                 });
             });
-        });
+
+        // Borderless Spotlight Search Header
+        egui::TopBottomPanel::top("jump_search_header")
+            .frame(
+                egui::Frame::NONE
+                    .fill(self.theme.window_bg.to_c32(self.theme.surface_alpha))
+                    .inner_margin(egui::Margin::symmetric(20, 13)),
+            )
+            .show(ctx, |ui| {
+                ui.horizontal(|ui| {
+                    let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(24.0, 26.0), egui::Sense::hover());
+                    Self::paint_search_icon(ui.painter(), icon_rect.center(), muted);
+                    ui.add_space(7.0);
+
+                    let avail = ui.available_width().max(180.0);
+                    let resp = ui.add(
+                        egui::TextEdit::singleline(&mut self.query)
+                            .frame(false)
+                            .font(egui::FontId::proportional(17.0))
+                            .desired_width(avail)
+                            .hint_text(
+                                egui::RichText::new(tr(l, "search_placeholder"))
+                                    .size(17.0)
+                                    .color(muted),
+                            ),
+                    );
+                    resp.request_focus();
+                });
+                let btm = ui.max_rect().max.y + 13.0;
+                ui.painter().line_segment(
+                    [egui::pos2(0.0, btm), egui::pos2(ui.ctx().screen_rect().max.x, btm)],
+                    egui::Stroke::new(1.0_f32, hairline),
+                );
+            });
+
+        // Grouped Results List (seamless unified surface, crisp outer border painted on viewport)
+        egui::CentralPanel::default()
+            .frame(panel_frame.inner_margin(egui::Margin::symmetric(10, 8)))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        let mut last_cat: Option<JumpCategory> = None;
+                        let mut clicked_payload: Option<Value> = None;
+
+                        for (idx, entry) in filtered.iter().enumerate() {
+                            if last_cat != Some(entry.category) {
+                                if last_cat.is_some() {
+                                    ui.add_space(8.0);
+                                }
+                                let header_txt = match entry.category {
+                                    JumpCategory::Windows => tr(l, "tab_windows").to_uppercase(),
+                                    JumpCategory::Workspaces => {
+                                        let w = tr(l, "workspaces");
+                                        if w.is_empty() || w == "workspaces" {
+                                            "WORKSPACES".to_string()
+                                        } else {
+                                            w.to_uppercase()
+                                        }
+                                    }
+                                    JumpCategory::Actions => "ACTIONS".to_string(),
+                                };
+                                ui.horizontal(|ui| {
+                                    ui.add_space(12.0);
+                                    ui.label(
+                                        egui::RichText::new(header_txt)
+                                            .size(10.5)
+                                            .color(muted)
+                                            .strong(),
+                                    );
+                                });
+                                ui.add_space(3.0);
+                                last_cat = Some(entry.category);
+                            }
+
+                            let is_sel = idx == self.selected;
+                            let row_h = 38.0;
+                            let row_w = ui.available_width();
+                            let (row_rect, resp) =
+                                ui.allocate_exact_size(egui::vec2(row_w, row_h), egui::Sense::click());
+
+                            if resp.hovered() {
+                                self.selected = idx;
+                            }
+                            if resp.clicked() {
+                                clicked_payload = Some(entry.payload.clone());
+                            }
+
+                            let painter = ui.painter();
+                            if is_sel {
+                                let wash = egui::Color32::from_rgba_unmultiplied(
+                                    accent.r(),
+                                    accent.g(),
+                                    accent.b(),
+                                    if is_dark { 40 } else { 28 },
+                                );
+                                let border = egui::Color32::from_rgba_unmultiplied(
+                                    accent.r(),
+                                    accent.g(),
+                                    accent.b(),
+                                    if is_dark { 85 } else { 75 },
+                                );
+                                painter.rect(
+                                    row_rect,
+                                    egui::CornerRadius::same(8),
+                                    wash,
+                                    egui::Stroke::new(1.0_f32, border),
+                                    egui::StrokeKind::Inside,
+                                );
+                                // Crisp 3px accent bar on left edge
+                                let bar = egui::Rect::from_min_size(
+                                    egui::pos2(row_rect.min.x + 3.0, row_rect.min.y + 8.0),
+                                    egui::vec2(3.0, row_rect.height() - 16.0),
+                                );
+                                painter.rect_filled(bar, egui::CornerRadius::same(2), accent);
+                            }
+
+                            // 1. Left 24x24 icon badge (aligned vertically with magnifying glass & headers)
+                            let icon_rect = egui::Rect::from_min_size(
+                                egui::pos2(row_rect.min.x + 12.0, row_rect.center().y - 12.0),
+                                egui::vec2(24.0, 24.0),
+                            );
+                            Self::paint_row_glyph(painter, icon_rect, &entry.glyph, accent, fg, is_dark);
+
+                            // 2. Right-aligned metadata pills, keycaps & status dot (painted right-to-left)
+                            let mut right_x = row_rect.max.x - 10.0;
+                            let cy = row_rect.center().y;
+
+                            if !entry.keycap.is_empty() {
+                                right_x = Self::paint_pill(
+                                    painter,
+                                    right_x,
+                                    cy,
+                                    &entry.keycap,
+                                    keycap_bg,
+                                    pill_border,
+                                    fg,
+                                );
+                            }
+                            if !entry.meta_pill.is_empty() {
+                                let p_bg = if is_sel {
+                                    if is_dark {
+                                        egui::Color32::from_rgba_unmultiplied(15, 23, 36, 175)
+                                    } else {
+                                        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 225)
+                                    }
+                                } else {
+                                    pill_bg
+                                };
+                                let p_fg = if is_sel { fg } else { pill_fg };
+                                right_x = Self::paint_pill(
+                                    painter,
+                                    right_x,
+                                    cy,
+                                    &entry.meta_pill,
+                                    p_bg,
+                                    pill_border,
+                                    p_fg,
+                                );
+                            }
+                            if let Some(is_vis) = entry.visible_dot {
+                                let dot_col = if is_vis {
+                                    egui::Color32::from_rgb(52, 211, 153)
+                                } else if is_sel {
+                                    pill_fg
+                                } else {
+                                    muted
+                                };
+                                let dot_c = egui::pos2(right_x - 6.0, cy);
+                                painter.circle_filled(dot_c, 3.5, dot_col);
+                                right_x -= 18.0;
+                            }
+
+                            // 3. Center-left primary title + optional muted subtitle (strictly aligned!)
+                            let text_x = icon_rect.max.x + 11.0;
+                            let max_text_w = (right_x - text_x - 8.0).max(40.0);
+                            let title_col = if is_sel && is_dark { egui::Color32::WHITE } else { fg };
+                            let sub_col = if is_sel { pill_fg } else { muted };
+                            let title_galley = painter.layout_no_wrap(
+                                entry.title.clone(),
+                                egui::FontId::proportional(14.0),
+                                title_col,
+                            );
+                            let title_w = title_galley.size().x;
+                            let clip_rect = egui::Rect::from_min_max(
+                                egui::pos2(text_x, row_rect.min.y),
+                                egui::pos2(text_x + max_text_w, row_rect.max.y),
+                            );
+                            let clipped = painter.with_clip_rect(clip_rect);
+                            clipped.galley(
+                                egui::pos2(text_x, cy - title_galley.size().y * 0.5),
+                                title_galley,
+                                title_col,
+                            );
+
+                            if !entry.subtitle.is_empty() && title_w + 18.0 < max_text_w {
+                                let sub_galley = clipped.layout_no_wrap(
+                                    entry.subtitle.clone(),
+                                    egui::FontId::proportional(12.5),
+                                    sub_col,
+                                );
+                                clipped.galley(
+                                    egui::pos2(text_x + title_w + 9.0, cy - sub_galley.size().y * 0.5),
+                                    sub_galley,
+                                    sub_col,
+                                );
+                            }
+
+                            ui.add_space(2.0);
+                        }
+                        ui.add_space(6.0);
+
+                        if let Some(payload) = clicked_payload {
+                            self.bridge.send_cmd(payload);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+                        }
+                    });
+            });
+
+        // Subtle crisp 1px outer frame around entire frameless Spotlight window
+        let screen = ctx.screen_rect();
+        ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("jump_outer_frame")))
+            .rect_stroke(
+                screen.shrink(0.5),
+                egui::CornerRadius::ZERO,
+                egui::Stroke::new(
+                    1.0_f32,
+                    if is_dark {
+                        egui::Color32::from_rgba_unmultiplied(255, 255, 255, 36)
+                    } else {
+                        egui::Color32::from_rgba_unmultiplied(0, 0, 0, 42)
+                    },
+                ),
+                egui::StrokeKind::Inside,
+            );
     }
 }
 
@@ -658,7 +1242,7 @@ pub fn run_jump_gui() -> Result<()> {
     let theme = bridge.detect_theme(&cfg.ui_style);
     let title = tr(Lang::detect(), "jump_title").to_string();
     let mut vp = egui::ViewportBuilder::default()
-        .with_inner_size([540.0, 440.0])
+        .with_inner_size([620.0, 480.0])
         .with_icon(std::sync::Arc::new(crate::icon::egui_icon_data()))
         .with_decorations(false)
         .with_always_on_top();
@@ -675,7 +1259,7 @@ pub fn run_jump_gui() -> Result<()> {
         opts,
         Box::new(move |cc| {
             theme.apply_to_egui(&cc.egui_ctx);
-            Ok(Box::new(JumpApp::new(bridge)))
+            Ok(Box::new(JumpApp::new(bridge, theme)))
         }),
     )
     .map_err(|e| anyhow::anyhow!("GUI error: {e}"))

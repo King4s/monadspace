@@ -284,8 +284,8 @@
             win.skipTaskbar = true;
             win.skipPager = true;
         } catch (e) {}
-        var w = Math.min(540, g.width - 40);
-        var h = Math.min(480, g.height - 80);
+        var w = Math.min(620, g.width - 40);
+        var h = Math.min(500, g.height - 80);
         try {
             win.frameGeometry = {
                 x: g.x + Math.round((g.width - w) / 2),
@@ -788,7 +788,7 @@
 
         var spWin = findScratchpadWindow();
         var payload = JSON.stringify({
-            version: "2026.1219.1900",
+            version: "2026.1219.2035",
             desktop_backend: "kwin",
             workspace_model: isGlobalModel() ? "xmonad_global" : "per_screen",
             backend_active: activeBackend(),
