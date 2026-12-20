@@ -23,7 +23,7 @@ use std::process::Command;
 use egui::{Color32, CornerRadius, Shadow, Stroke, Visuals};
 use serde::{Deserialize, Serialize};
 #[cfg(target_os = "linux")]
-use zbus::zvariant::OwnedValue;
+use zbus::OwnedVariant;
 #[cfg(target_os = "linux")]
 use zbus::{Connection, Proxy};
 
@@ -207,14 +207,10 @@ async fn query_portal_and_kwin() -> (Option<ColorScheme>, Option<Rgb>, Option<bo
     .await
     {
         if let Ok(val) = proxy
-            .call::<_, _, OwnedValue>("Read", &("org.freedesktop.appearance", "color-scheme"))
+            .call::<_, _, OwnedVariant>("Read", &("org.freedesktop.appearance", "color-scheme"))
             .await
         {
-            let inner: Option<u32> = val
-                .downcast_ref::<zbus::zvariant::Value>()
-                .ok()
-                .and_then(|v| v.downcast_ref::<u32>().ok())
-                .or_else(|| val.downcast_ref::<u32>().ok());
+            let inner: Option<u32> = val.downcast_ref::<u32>().ok();
             match inner {
                 Some(1) => portal_scheme = Some(ColorScheme::Dark),
                 Some(2) => portal_scheme = Some(ColorScheme::Light),
@@ -222,17 +218,16 @@ async fn query_portal_and_kwin() -> (Option<ColorScheme>, Option<Rgb>, Option<bo
             }
         }
         if let Ok(val) = proxy
-            .call::<_, _, OwnedValue>("Read", &("org.freedesktop.appearance", "accent-color"))
+            .call::<_, _, OwnedVariant>("Read", &("org.freedesktop.appearance", "accent-color"))
             .await
         {
             let tuple: Option<(f64, f64, f64)> = val
-                .try_clone()
+                .downcast_ref::<(f64, f64, f64)>()
                 .ok()
-                .and_then(|v| <(f64, f64, f64)>::try_from(v).ok())
                 .or_else(|| {
-                    val.downcast_ref::<zbus::zvariant::Value>()
+                    val.try_clone()
                         .ok()
-                        .and_then(|v| <(f64, f64, f64)>::try_from(v.try_clone().ok()?).ok())
+                        .and_then(|v| <(f64, f64, f64)>::try_from(v).ok())
                 });
             if let Some((r, g, b)) = tuple {
                 if (0.0..=1.0).contains(&r) && (0.0..=1.0).contains(&g) && (0.0..=1.0).contains(&b) {
@@ -787,6 +782,12 @@ impl OsTheme {
             }
         }
 
+        // Explicitly sync egui's active theme with the detected OS scheme
+        ctx.set_theme(match self.color_scheme {
+            ColorScheme::Light => egui::Theme::Light,
+            ColorScheme::Dark => egui::Theme::Dark,
+        });
+
         let mut visuals = match self.color_scheme {
             ColorScheme::Light => Visuals::light(),
             ColorScheme::Dark => Visuals::dark(),
@@ -877,17 +878,19 @@ impl OsTheme {
 
         ctx.set_visuals(visuals);
 
-        let mut style = (*ctx.style()).clone();
-        style.spacing.item_spacing = match self.surface_tier {
+        let item_spacing = match self.surface_tier {
             SurfaceTier::Minimal => egui::vec2(6.0, 5.0),
             SurfaceTier::Native => egui::vec2(8.0, 7.0),
             SurfaceTier::Glass => egui::vec2(10.0, 8.0),
         };
-        style.spacing.button_padding = match self.surface_tier {
+        let button_padding = match self.surface_tier {
             SurfaceTier::Minimal => egui::vec2(7.0, 3.0),
             SurfaceTier::Native => egui::vec2(10.0, 5.0),
             SurfaceTier::Glass => egui::vec2(12.0, 6.0),
         };
-        ctx.set_style(style);
+        ctx.all_styles_mut(|style| {
+            style.spacing.item_spacing = item_spacing;
+            style.spacing.button_padding = button_padding;
+        });
     }
 }

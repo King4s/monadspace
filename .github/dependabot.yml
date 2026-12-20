@@ -5,6 +5,13 @@ updates:
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5
+    groups:
+      # egui/eframe are version-coupled: bumping only one produces two egui
+      # versions in the dependency graph and guaranteed type mismatches.
+      egui-stack:
+        patterns:
+          - "egui"
+          - "eframe"
 
   - package-ecosystem: "github-actions"
     directory: "/"
