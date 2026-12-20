@@ -173,9 +173,10 @@ impl eframe::App for ConfigApp {
         }
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         let l = self.lang;
-        egui::TopBottomPanel::top("top").show(ctx, |ui| {
+        egui::Panel::top("top").show(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.selectable_value(&mut self.tab, Tab::General, tr(l, "tab_general"));
                 ui.selectable_value(&mut self.tab, Tab::AutoLaunch, tr(l, "tab_autolaunch"));
@@ -193,7 +194,7 @@ impl eframe::App for ConfigApp {
             });
         });
 
-        egui::TopBottomPanel::bottom("bottom").show(ctx, |ui| {
+        egui::Panel::bottom("bottom").show(ui, |ui| {
             ui.horizontal(|ui| {
                 if ui.button(tr(l, "snapshot")).clicked() {
                     let res = self.bridge.snapshot(self.state.focused_screen);
@@ -222,7 +223,7 @@ impl eframe::App for ConfigApp {
             });
         });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             egui::ScrollArea::vertical().show(ui, |ui| match self.tab {
                 Tab::General => self.ui_general(ui),
                 Tab::AutoLaunch => self.ui_autolaunch(ui),
@@ -887,7 +888,8 @@ impl eframe::App for JumpApp {
         }
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         let l = self.lang;
         let is_dark = self.theme.color_scheme == crate::theme::ColorScheme::Dark;
         let fg = self.theme.fg.to_c32(255);
@@ -953,16 +955,16 @@ impl eframe::App for JumpApp {
             .fill(self.theme.window_bg.to_c32(self.theme.surface_alpha));
 
         // Slim Footer Bar
-        egui::TopBottomPanel::bottom("jump_footer")
+        egui::Panel::bottom("jump_footer")
             .frame(
                 egui::Frame::NONE
                     .fill(self.theme.panel_bg.to_c32(if self.theme.is_transparent() { 215 } else { 255 }))
                     .inner_margin(egui::Margin::symmetric(16, 8)),
             )
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 let top_y = ui.max_rect().min.y - 8.0;
                 ui.painter().line_segment(
-                    [egui::pos2(0.0, top_y), egui::pos2(ui.ctx().screen_rect().max.x, top_y)],
+                    [egui::pos2(0.0, top_y), egui::pos2(ui.ctx().viewport_rect().max.x, top_y)],
                     egui::Stroke::new(1.0_f32, hairline),
                 );
                 ui.horizontal(|ui| {
@@ -989,13 +991,13 @@ impl eframe::App for JumpApp {
             });
 
         // Borderless Spotlight Search Header
-        egui::TopBottomPanel::top("jump_search_header")
+        egui::Panel::top("jump_search_header")
             .frame(
                 egui::Frame::NONE
                     .fill(self.theme.window_bg.to_c32(self.theme.surface_alpha))
                     .inner_margin(egui::Margin::symmetric(20, 13)),
             )
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 ui.horizontal(|ui| {
                     let (icon_rect, _) = ui.allocate_exact_size(egui::vec2(24.0, 26.0), egui::Sense::hover());
                     Self::paint_search_icon(ui.painter(), icon_rect.center(), muted);
@@ -1004,7 +1006,7 @@ impl eframe::App for JumpApp {
                     let avail = ui.available_width().max(180.0);
                     let resp = ui.add(
                         egui::TextEdit::singleline(&mut self.query)
-                            .frame(false)
+                            .frame(egui::Frame::NONE)
                             .font(egui::FontId::proportional(17.0))
                             .desired_width(avail)
                             .hint_text(
@@ -1017,7 +1019,7 @@ impl eframe::App for JumpApp {
                 });
                 let btm = ui.max_rect().max.y + 13.0;
                 ui.painter().line_segment(
-                    [egui::pos2(0.0, btm), egui::pos2(ui.ctx().screen_rect().max.x, btm)],
+                    [egui::pos2(0.0, btm), egui::pos2(ui.ctx().viewport_rect().max.x, btm)],
                     egui::Stroke::new(1.0_f32, hairline),
                 );
             });
@@ -1025,7 +1027,7 @@ impl eframe::App for JumpApp {
         // Grouped Results List (seamless unified surface, crisp outer border painted on viewport)
         egui::CentralPanel::default()
             .frame(panel_frame.inner_margin(egui::Margin::symmetric(10, 8)))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 egui::ScrollArea::vertical()
                     .auto_shrink([false, false])
                     .show(ui, |ui| {
@@ -1207,8 +1209,11 @@ impl eframe::App for JumpApp {
             });
 
         // Subtle crisp 1px outer frame around entire frameless Spotlight window
-        let screen = ctx.screen_rect();
-        ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::new("jump_outer_frame")))
+        let screen = ctx.viewport_rect();
+        ctx.layer_painter(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::unique("jump_outer_frame"),
+        ))
             .rect_stroke(
                 screen.shrink(0.5),
                 egui::CornerRadius::ZERO,
@@ -1310,7 +1315,8 @@ impl eframe::App for UpdateDialogApp {
         }
     }
 
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         let l = self.lang;
         let fg = self.theme.fg.to_c32(255);
         let accent = self.theme.accent_accessible();
@@ -1332,7 +1338,7 @@ impl eframe::App for UpdateDialogApp {
             self.state = ns;
         }
 
-        egui::TopBottomPanel::bottom("upd_footer").show(ctx, |ui| {
+        egui::Panel::bottom("upd_footer").show(ui, |ui| {
             ui.add_space(6.0);
             ui.horizontal(|ui| {
                 let busy = matches!(self.state, UpdateState::Running(_));
@@ -1376,7 +1382,7 @@ impl eframe::App for UpdateDialogApp {
             ui.add_space(4.0);
         });
 
-        egui::CentralPanel::default().show(ctx, |ui| {
+        egui::CentralPanel::default().show(ui, |ui| {
             ui.add_space(4.0);
             ui.heading(egui::RichText::new(tr(l, "update_prompt_title")).color(fg));
             ui.add_space(4.0);

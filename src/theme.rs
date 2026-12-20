@@ -787,6 +787,12 @@ impl OsTheme {
             }
         }
 
+        // Explicitly sync egui's active theme with the detected OS scheme
+        ctx.set_theme(match self.color_scheme {
+            ColorScheme::Light => egui::Theme::Light,
+            ColorScheme::Dark => egui::Theme::Dark,
+        });
+
         let mut visuals = match self.color_scheme {
             ColorScheme::Light => Visuals::light(),
             ColorScheme::Dark => Visuals::dark(),
@@ -877,17 +883,19 @@ impl OsTheme {
 
         ctx.set_visuals(visuals);
 
-        let mut style = (*ctx.style()).clone();
-        style.spacing.item_spacing = match self.surface_tier {
+        let item_spacing = match self.surface_tier {
             SurfaceTier::Minimal => egui::vec2(6.0, 5.0),
             SurfaceTier::Native => egui::vec2(8.0, 7.0),
             SurfaceTier::Glass => egui::vec2(10.0, 8.0),
         };
-        style.spacing.button_padding = match self.surface_tier {
+        let button_padding = match self.surface_tier {
             SurfaceTier::Minimal => egui::vec2(7.0, 3.0),
             SurfaceTier::Native => egui::vec2(10.0, 5.0),
             SurfaceTier::Glass => egui::vec2(12.0, 6.0),
         };
-        ctx.set_style(style);
+        ctx.all_styles_mut(|style| {
+            style.spacing.item_spacing = item_spacing;
+            style.spacing.button_padding = button_padding;
+        });
     }
 }
